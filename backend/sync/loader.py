@@ -1,6 +1,6 @@
 from backend.sync.models import ShowIn, EpisodeIn
 from psycopg.types.json import Jsonb
-
+""" functions to save the data we get from TMDB into our database"""
 
 def save_raw(conn, endpoint, tmdb_id, payload):
     sql = """
