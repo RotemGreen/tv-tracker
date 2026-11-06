@@ -1,8 +1,13 @@
+import time
 from backend.db import get_conn
 from backend.sync.models import ShowIn, EpisodeIn
 from backend.sync.loader import (
     save_raw, upsert_show, upsert_genres, upsert_creators, upsert_episodes,
 )
+import argparse
+import os
+import dotenv
+from backend.sync import tmdb_client
 
 def sync_show(client, conn, show_id: int) -> None:
     """Fetch a show and all its episodes from TMDB and save them"""
@@ -26,3 +31,32 @@ def sync_show(client, conn, show_id: int) -> None:
         upsert_episodes(conn, show_id, episodes)
     
     conn.commit()
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--show", type=int)
+    parser.add_argument("--search")
+    parser.add_argument("--followed", action="store_true")
+    args = parser.parse_args()
+
+    dotenv.load_dotenv()
+    token = os.environ["TMDB_TOKEN"]
+    client = tmdb_client.TMDBClient(token)
+    conn = get_conn()
+    
+    if args.search:
+        data = client.get("/3/search/tv", params={"query": args.search})
+        for result in data["results"]:
+            print(result["id"], result["name"], result.get("first_air_date"))
+    if args.show:
+        sync_show(client, conn, args.show)
+        print(f"Synced show {args.show}")
+    if args.followed:
+        ids = conn.execute("select show_id from follows").fetchall()
+        for (show_id,) in ids:
+            sync_show(client, conn, show_id)
+            print(f"Synced show {show_id}")
+            time.sleep(0.1)  # avoid hitting the rate limit
+            
+if __name__ == "__main__":
+    main()
