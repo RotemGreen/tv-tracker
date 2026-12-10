@@ -1,3 +1,4 @@
+""" Read cmd line args -> fetch data from TMDB -> clean it -> save to database"""
 import time
 from backend.db import get_conn
 from backend.sync.models import ShowIn, EpisodeIn
@@ -8,8 +9,6 @@ import argparse
 import os
 import dotenv
 from backend.sync import tmdb_client
-
-""" Read cmd line args -> fetch data from TMDB -> clean it -> save to database"""
 
 def sync_show(client, conn, show_id: int) -> None:
     """Fetch a show and all its episodes from TMDB and save them"""

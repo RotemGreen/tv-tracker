@@ -1,10 +1,9 @@
+""" fetches the data from TMDB API and returns the parsed JSON. 
+Retries on server errors 429 (too many requests), 5xx (TMDB server errors) """
 import httpx
 import time 
 import logging
 logger = logging.getLogger(__name__)
-
-""" fetches the data from TMDB API and returns the parsed JSON. 
-Retries on server errors 429 (too many requests), 5xx (TMDB server errors) """
 
 class TMDBClient:
     def __init__(self, token: str, max_attempts: int = 5): 
