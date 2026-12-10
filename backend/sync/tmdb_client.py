@@ -3,6 +3,9 @@ import time
 import logging
 logger = logging.getLogger(__name__)
 
+""" fetches the data from TMDB API and returns the parsed JSON. 
+Retries on server errors 429 (too many requests), 5xx (TMDB server errors) """
+
 class TMDBClient:
     def __init__(self, token: str, max_attempts: int = 5): 
         """Create the client with the given token and max attempts"""
@@ -21,11 +24,11 @@ class TMDBClient:
                 status = e.response.status_code
                 if status ==  429 or status >= 500:  # rate limit or server error - we wait and retry 
                     logger.warning("GET %s returned %s, retrying (attempt %d/%d)", path, status, attempt + 1, self.max_attempts)
-                    time.sleep(2 ** attempt)  # exponential backoff
+                    time.sleep(2 ** attempt)  # exponential backoff - don't know how long to wait, so we double the wait time each attempt
                 else:  # retrying a 404 or bad token cant help
                     raise  # re-raise the exception for other status codes
            
-            except httpx.RequestError:
+            except httpx.RequestError as e:
                 logger.warning("GET %s failed (%s), retrying (attempt %d/%d)", path, e, attempt + 1, self.max_attempts)
                 time.sleep(2 ** attempt)
         
