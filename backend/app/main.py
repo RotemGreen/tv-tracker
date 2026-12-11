@@ -314,4 +314,3 @@ def delete_rating(show_id: int, conn=Depends(get_db)):
 @app.get("/health")
 def health(): # will be used to check if the service is up and running
     return {"status": "ok"}
-
