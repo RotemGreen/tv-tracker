@@ -1,4 +1,7 @@
-""" functions to save the data we get from TMDB into our database"""
+""" functions to save the data we get from TMDB into our database.
+Each function runs one upsert (INSERT ... ON CONFLICT DO UPDATE), so syncing a show
+again updates it instead of creating duplicates. No TMDB calls and no commits here:
+run.py decides when to commit. """
 from backend.sync.models import ShowIn, EpisodeIn
 from psycopg.types.json import Jsonb
 

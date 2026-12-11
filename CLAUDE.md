@@ -53,7 +53,8 @@ directly; everything goes through the API.
 - `backend/sync/run.py`: the manager. `sync_show()` (one commit per show,
   skips season 0) + CLI `--search`, `--show`, `--followed`.
 - `backend/sync/smoke_test.py`: first TMDB call, proves the token works.
-- `backend/app/main.py`: FastAPI app (only `/health` so far).
+- `backend/app/main.py`: FastAPI app, all endpoints.
+- `backend/app/schemas.py`: the API's In/Out models.
 - `backend/recommender/`: empty, Level 4.
 - `sql/schema.sql`, `sql/queries.sql`, `sql/fake_data.sql`.
 
@@ -70,7 +71,7 @@ directly; everything goes through the API.
 - Level 0, setup: DONE
 - Level 1, schema + 3 queries: DONE
 - Level 2, sync from TMDB: DONE (fixed `except httpx.RequestError as e`)
-- Level 3, backend API (FastAPI) + first tests: NEXT
+- Level 3, backend API (FastAPI) + first tests: IN PROGRESS
 - Level 4, recommender (content-based, from my ratings)
 - Level 5, React frontend (Vite)
 - Level 6, quality: pytest + GitHub Actions CI, air_date index measurement,
@@ -79,9 +80,29 @@ directly; everything goes through the API.
 - Level 8, README, CV entry, tag v1.0
 
 ## Current level: Level 3, backend API
-Start with: commit the Level 2 cleanups, delete the fake data
-(`TRUNCATE shows, genres, creators, raw_tmdb CASCADE;`), then design the
-endpoints on paper with me before writing code.
+Done: 3.1-3.10. All 8 endpoints are in `backend/app/main.py`, models in
+`backend/app/schemas.py` (each file has a note at the top explaining it).
+Next: 3.11 try the whole flow end to end in /docs, then 3.12-3.14 tests
+(pytest + TestClient), then 3.15 commit "Level 3: API".
+Decisions in the API: follow = sync_show() + insert into follows; rating a show
+you don't follow = 409; unfollowing keeps the rating; one DB connection per
+request (get_db), one shared TMDB client (get_tmdb).
+
+## Website design (step 3.4)
+Whiteboard: https://claude.ai/artifact/8fHPPGRqiuv8aD6cKsP9Bb
+- Top bar with 4 tabs: My Watchlist (default), Upcoming, Recommendations,
+  My Stats (optional). Switching tabs is frontend only, no endpoint.
+- Show page (opens when a show is clicked anywhere): details, seasons and
+  episodes, rate 1-10, follow/unfollow.
+- My Watchlist: table (poster, name, genres, first air date, next episode),
+  search TMDB by name, follow from the results, unfollow.
+- Upcoming: episodes of followed shows in a range (number + unit; default
+  14 days, max 1 year), grouped by day. Calendar view maybe later (Level 5).
+- Recommendations: ~10 shows, each with a reason (Level 4).
+- My Stats (optional): favorite show, favorite genre, finished favorites, counts.
+- Decisions: rate whole shows only (no episode ratings); no watched-episode
+  tracking for now; follow = sync from TMDB + save; you must follow a show
+  before rating it.
 
 ## Decisions already made
 - No real A/B testing (one user = no statistical meaning). Use the offline

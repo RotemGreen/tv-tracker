@@ -1,4 +1,7 @@
-""" Read cmd line args -> fetch data from TMDB -> clean it -> save to database"""
+""" Read cmd line args -> fetch data from TMDB -> clean it -> save to database.
+sync_show(): one commit per show, atomic - a show is saved completely or not at all;
+skips season 0 (specials). The API's POST /follows also calls sync_show().
+"""
 import time
 from backend.db import get_conn
 from backend.sync.models import ShowIn, EpisodeIn

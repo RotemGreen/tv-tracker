@@ -1,5 +1,12 @@
-from datetime import date
+"""API models: the shape of the data the API receives and sends
 
+- "In" models check data the website SENDS to the API (a JSON body)
+- "Out" models describe what the API SENDS BACK. Each one is the "Output"
+  FastAPI checks every response against them (response_model=...) and drops
+  any extra keys, so the website always gets exactly this shape.
+"""
+
+from datetime import date
 from pydantic import BaseModel, Field
 
 

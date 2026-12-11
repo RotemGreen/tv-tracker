@@ -1,8 +1,317 @@
-from fastapi import FastAPI
+"""The FastAPI app: every endpoint of the API.
+Errors: raise HTTPException(status_code=..., detail="...")
+404 not found. 409 clashes with current state. 422 invalid input. 502 TMDB failed.
+Decisions: user must follow a show to rate it; unfollowing keeps the rating.
+"""
 
+import os
+import httpx
+from dotenv import load_dotenv
+
+from fastapi import FastAPI, Depends, HTTPException, Query
+from backend.db import get_conn
+from backend.app.schemas import (
+    SearchResultOut, UpcomingEpisodeOut, FollowIn, FollowOut, WatchlistShowOut,
+    ShowDetailsOut, RatingIn, RatingOut,
+)
+from backend.sync.tmdb_client import TMDBClient
+from backend.sync.run import sync_show
+
+load_dotenv()
 app = FastAPI(title="TV Tracker")
+tmdb_client = TMDBClient(os.environ["TMDB_TOKEN"])  # one client for the whole app
+
+def get_tmdb():
+    return tmdb_client
+
+def get_db():
+    conn = get_conn()
+    try:
+        yield conn
+    finally:
+        conn.close()
+
+# GET /episodes/upcoming in the next (days) days
+@app.get("/episodes/upcoming", response_model=list[UpcomingEpisodeOut])
+def upcoming_episodes(days: int = Query(14, ge=1, le=365), conn=Depends(get_db)):
+    rows = conn.execute(
+        """
+        SELECT s.id, s.name, e.season_number, e.episode_number, e.name, e.air_date
+        FROM episodes e
+        JOIN follows f ON f.show_id = e.show_id
+        JOIN shows s ON s.id = e.show_id
+        WHERE e.air_date BETWEEN current_date AND current_date + %s::int
+        ORDER BY e.air_date, s.name, e.season_number, e.episode_number;
+        """,
+        (days,),
+    ).fetchall()
+
+    result = []
+    for row in rows:
+        result.append({
+            "show_id": row[0],
+            "show_name": row[1],
+            "season_number": row[2],
+            "episode_number": row[3],
+            "name": row[4],
+            "air_date": row[5],
+        })
+    return result
+
+# GET /search
+@app.get("/search", response_model=list[SearchResultOut])
+def search_shows(query: str = Query(min_length=1), tmdb=Depends(get_tmdb)):
+    try:
+        data = tmdb.get("/3/search/tv", params={"query": query})
+    except (httpx.HTTPStatusError, RuntimeError):
+        raise HTTPException(status_code=502, detail="TMDB is not available right now")
+
+    results = []
+    for show in data["results"]:
+        results.append({
+            "id": show["id"],
+            "name": show["name"],
+            "first_air_date": show.get("first_air_date") or None,
+            "poster_path": show.get("poster_path"),
+        })
+    return results
+
+# POST /follows
+@app.post("/follows", status_code=201, response_model=FollowOut)
+def follow_show(follow_in: FollowIn, conn=Depends(get_db), tmdb=Depends(get_tmdb)):
+    show_id = follow_in.show_id
+
+    # Check if the show is already followed
+    existing = conn.execute(
+        "SELECT 1 FROM follows WHERE show_id = %s", (show_id,)
+    ).fetchone()
+    if existing:
+        raise HTTPException(status_code=409, detail="Show is already followed")
+
+    # Copy the show and its episodes from TMDB into my DB (Level 2)
+    try:
+        sync_show(tmdb, conn, show_id)
+    except httpx.HTTPStatusError as e:
+        if e.response.status_code == 404:
+            raise HTTPException(status_code=404, detail="TMDB has no show with this id")
+        raise HTTPException(status_code=502, detail="TMDB is not available right now")
+    except RuntimeError:
+        raise HTTPException(status_code=502, detail="TMDB is not available right now")
+
+    # Insert the follow record
+    conn.execute(
+        "INSERT INTO follows (show_id) VALUES (%s)", (show_id,)
+    )
+    conn.commit()
+
+    row = conn.execute("SELECT id, name FROM shows WHERE id = %s", (show_id,)).fetchone()
+    return {"id": row[0], "name": row[1]}
+
+# GET /follows
+@app.get("/follows", response_model=list[WatchlistShowOut])
+def get_follows(conn=Depends(get_db)):
+    # Query 1: one row per followed show, with its genres
+    rows = conn.execute(
+        """
+        SELECT s.id, s.name, s.poster_path, s.first_air_date,
+               ARRAY_AGG(g.name ORDER BY g.name) AS genres
+        FROM follows f
+        JOIN shows s ON s.id = f.show_id
+        LEFT JOIN show_genres sg ON sg.show_id = s.id
+        LEFT JOIN genres g ON g.id = sg.genre_id
+        GROUP BY s.id
+        ORDER BY s.name;
+        """
+    ).fetchall()
+
+    result = []
+    for row in rows:
+        # a show with no genres gets [None] from ARRAY_AGG, so keep only real names
+        genres = []
+        for genre in row[4]:
+            if genre is not None:
+                genres.append(genre)
+
+        # Query 2: the next episode of this show (None if nothing is announced)
+        episode = conn.execute(
+            """
+            SELECT season_number, episode_number, name, air_date
+            FROM episodes
+            WHERE show_id = %s AND air_date >= current_date
+            ORDER BY air_date, season_number, episode_number
+            LIMIT 1;
+            """,
+            (row[0],),
+        ).fetchone()
+
+        if episode is None:
+            next_episode = None
+        else:
+            next_episode = {
+                "season_number": episode[0],
+                "episode_number": episode[1],
+                "name": episode[2],
+                "air_date": episode[3],
+            }
+
+        result.append({
+            "id": row[0],
+            "name": row[1],
+            "poster_path": row[2],
+            "first_air_date": row[3],
+            "genres": genres,
+            "next_episode": next_episode,
+        })
+    return result
+
+# GET /shows/{show_id}
+@app.get("/shows/{show_id}", response_model=ShowDetailsOut)
+def get_show(show_id: int, conn=Depends(get_db)):
+    # 1. the show itself
+    row = conn.execute(
+        """
+        SELECT id, name, overview, poster_path, status, first_air_date,
+               vote_average::float
+        FROM shows
+        WHERE id = %s;
+        """,
+        (show_id,),
+    ).fetchone()
+    if row is None:
+        raise HTTPException(status_code=404, detail="Show not found")
+
+    # 2. its genres
+    genre_rows = conn.execute(
+        """
+        SELECT g.name
+        FROM show_genres sg
+        JOIN genres g ON g.id = sg.genre_id
+        WHERE sg.show_id = %s
+        ORDER BY g.name;
+        """,
+        (show_id,),
+    ).fetchall()
+    genres = []
+    for genre_row in genre_rows:
+        genres.append(genre_row[0])
+
+    # 3. its creators
+    creator_rows = conn.execute(
+        """
+        SELECT c.name
+        FROM show_creators sc
+        JOIN creators c ON c.id = sc.creator_id
+        WHERE sc.show_id = %s
+        ORDER BY c.name;
+        """,
+        (show_id,),
+    ).fetchall()
+    creators = []
+    for creator_row in creator_rows:
+        creators.append(creator_row[0])
+
+    # 4. follow? + rating if followed
+    follow_row = conn.execute(
+        "SELECT 1 FROM follows WHERE show_id = %s;", (show_id,)
+    ).fetchone()
+    is_followed = follow_row is not None
+
+    rating_row = conn.execute(
+        "SELECT rating FROM ratings WHERE show_id = %s;", (show_id,)
+    ).fetchone()
+    if rating_row is None:
+        my_rating = None
+    else:
+        my_rating = rating_row[0]
+
+    # 5. its episodes, sorted, then grouped into seasons
+    episode_rows = conn.execute(
+        """
+        SELECT season_number, episode_number, name, air_date, runtime,
+               vote_average::float
+        FROM episodes
+        WHERE show_id = %s
+        ORDER BY season_number, episode_number;
+        """,
+        (show_id,),
+    ).fetchall()
+
+    seasons = []
+    for ep in episode_rows:
+        # a new season starts when the season number changes
+        if len(seasons) == 0 or seasons[-1]["season_number"] != ep[0]:
+            seasons.append({"season_number": ep[0], "episodes": []})
+        seasons[-1]["episodes"].append({
+            "episode_number": ep[1],
+            "name": ep[2],
+            "air_date": ep[3],
+            "runtime": ep[4],
+            "vote_average": ep[5],
+        })
+
+    return {
+        "id": row[0],
+        "name": row[1],
+        "overview": row[2],
+        "poster_path": row[3],
+        "status": row[4],
+        "first_air_date": row[5],
+        "vote_average": row[6],
+        "genres": genres,
+        "creators": creators,
+        "is_followed": is_followed,
+        "my_rating": my_rating,
+        "seasons": seasons,
+    }
+
+# PUT /ratings/{show_id}
+@app.put("/ratings/{show_id}", response_model=RatingOut)
+def rate_show(show_id: int, rating_in: RatingIn, conn=Depends(get_db)):
+    # the show must be in the DB
+    show_row = conn.execute("SELECT 1 FROM shows WHERE id = %s;", (show_id,)).fetchone()
+    if show_row is None:
+        raise HTTPException(status_code=404, detail="Show not found")
+
+    # you can only rate a show you follow
+    follow_row = conn.execute("SELECT 1 FROM follows WHERE show_id = %s;", (show_id,)).fetchone()
+    if follow_row is None:
+        raise HTTPException(status_code=409, detail="Follow the show before rating it")
+
+    # insert the rating, or replace the old one
+    conn.execute(
+        """
+        INSERT INTO ratings (show_id, rating, rated_at)
+        VALUES (%s, %s, now())
+        ON CONFLICT (show_id) DO UPDATE SET
+            rating = EXCLUDED.rating,
+            rated_at = EXCLUDED.rated_at;
+        """,
+        (show_id, rating_in.rating),
+    )
+    conn.commit()
+    return {"show_id": show_id, "rating": rating_in.rating}
+
+
+# DELETE /follows/{show_id}
+@app.delete("/follows/{show_id}", status_code=204)
+def unfollow_show(show_id: int, conn=Depends(get_db)):
+    # the rating is kept on purpose, so the recommender still learns from it
+    cursor = conn.execute("DELETE FROM follows WHERE show_id = %s;", (show_id,))
+    if cursor.rowcount == 0:
+        raise HTTPException(status_code=404, detail="You don't follow this show")
+    conn.commit()
+
+
+# DELETE /ratings/{show_id}
+@app.delete("/ratings/{show_id}", status_code=204)
+def delete_rating(show_id: int, conn=Depends(get_db)):
+    cursor = conn.execute("DELETE FROM ratings WHERE show_id = %s;", (show_id,))
+    if cursor.rowcount == 0:
+        raise HTTPException(status_code=404, detail="No rating for this show")
+    conn.commit()
 
 
 @app.get("/health")
 def health(): # will be used to check if the service is up and running
     return {"status": "ok"}
+

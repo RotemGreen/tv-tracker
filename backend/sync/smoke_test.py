@@ -1,3 +1,4 @@
+"""First TMDB call: proves the token in .env works."""
 import os
 import httpx
 from dotenv import load_dotenv

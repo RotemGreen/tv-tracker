@@ -1,5 +1,8 @@
 """ fetches the data from TMDB API and returns the parsed JSON. 
-Retries on server errors 429 (too many requests), 5xx (TMDB server errors) """
+Retries on server errors 429 (too many requests), 5xx (TMDB server errors) and network errors,
+waiting twice as long each time (exponential backoff).
+Never retries other 4xx (404 not found, 401 bad token): retrying can't help, so it
+raises httpx.HTTPStatusError. After max_attempts failures it raises RuntimeError."""
 import httpx
 import time 
 import logging
