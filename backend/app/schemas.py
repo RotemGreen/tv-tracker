@@ -1,0 +1,87 @@
+from datetime import date
+
+from pydantic import BaseModel, Field
+
+
+# GET /search
+class SearchResultOut(BaseModel):
+    id: int
+    name: str
+    first_air_date: date | None = None
+    poster_path: str | None = None
+
+
+# POST /follows
+class FollowIn(BaseModel):
+    show_id: int
+
+
+class FollowOut(BaseModel):
+    id: int
+    name: str
+
+
+# PUT /ratings/{show_id}
+class RatingIn(BaseModel):
+    rating: int = Field(ge=1, le=10)
+
+
+class RatingOut(BaseModel):
+    show_id: int
+    rating: int
+
+
+# GET /episodes/upcoming
+class UpcomingEpisodeOut(BaseModel):
+    show_id: int
+    show_name: str
+    season_number: int
+    episode_number: int
+    name: str
+    air_date: date  # always set: the query only returns episodes with a date
+
+
+# GET /follows
+class NextEpisodeOut(BaseModel):
+    season_number: int
+    episode_number: int
+    name: str
+    air_date: date
+
+
+class WatchlistShowOut(BaseModel):
+    id: int
+    name: str
+    poster_path: str | None = None
+    genres: list[str]
+    first_air_date: date | None = None
+    next_episode: NextEpisodeOut | None = None  # None = nothing announced yet
+
+
+# GET /shows/{show_id}
+class EpisodeOut(BaseModel):
+    episode_number: int
+    name: str
+    air_date: date | None = None
+    runtime: int | None = None
+    vote_average: float | None = None
+
+
+class SeasonOut(BaseModel):
+    season_number: int
+    episodes: list[EpisodeOut]
+
+
+class ShowDetailsOut(BaseModel):
+    id: int
+    name: str
+    overview: str | None = None
+    poster_path: str | None = None
+    status: str | None = None
+    first_air_date: date | None = None
+    vote_average: float | None = None
+    genres: list[str]
+    creators: list[str]
+    is_followed: bool
+    my_rating: int | None = None  # None = not rated yet
+    seasons: list[SeasonOut]
