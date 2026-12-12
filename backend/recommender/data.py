@@ -20,3 +20,7 @@ def load_rated_shows(conn):
             "creators": row[4],
         })
     return row_dicts
+
+def load_genre_names(conn):
+    rows = conn.execute("SELECT id, name FROM genres;").fetchall()
+    return {row[0]: row[1] for row in rows}
