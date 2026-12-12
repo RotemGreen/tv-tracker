@@ -12,11 +12,12 @@ from dotenv import load_dotenv
 from fastapi import FastAPI, Depends, HTTPException, Query
 from backend.db import get_conn
 from backend.app.schemas import (
-    SearchResultOut, UpcomingEpisodeOut, FollowIn, FollowOut, WatchlistShowOut,
+    RecommendationOut, SearchResultOut, UpcomingEpisodeOut, FollowIn, FollowOut, WatchlistShowOut,
     ShowDetailsOut, RatingIn, RatingOut,
 )
 from backend.sync.tmdb_client import TMDBClient
 from backend.sync.run import sync_show
+from backend.recommender.recommend import recommend
 
 load_dotenv()
 app = FastAPI(title="TV Tracker")
@@ -313,6 +314,14 @@ def delete_rating(show_id: int, conn=Depends(get_db)):
     if cursor.rowcount == 0:
         raise HTTPException(status_code=404, detail="No rating for this show")
     conn.commit()
+
+# GET /recommendations
+@app.get("/recommendations", response_model=list[RecommendationOut])
+def get_recommendations(n: int = Query(10, ge=1, le=40), conn=Depends(get_db), tmdb=Depends(get_tmdb)):
+    try:
+        return recommend(conn, tmdb, n)
+    except (httpx.HTTPStatusError, RuntimeError):
+        raise HTTPException(status_code=502, detail="TMDB is not available right now")
 
 
 @app.get("/health")

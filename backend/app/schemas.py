@@ -92,3 +92,12 @@ class ShowDetailsOut(BaseModel):
     is_followed: bool
     my_rating: float | None = None  # None = not rated yet
     seasons: list[SeasonOut]
+
+# GET /recommendations
+class RecommendationOut(BaseModel):
+    id: int
+    name: str
+    score: float
+    poster_path: str | None = None
+    reason: str
+    
