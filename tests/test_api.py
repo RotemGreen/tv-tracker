@@ -178,11 +178,20 @@ def test_rating_11_is_refused(client):
     assert response.status_code == 422
 
 
-def test_rating_unfollowed_show_is_refused(client):
+def test_rating_unfollowed_show_is_accepted(client):
     follow_severance(client)
     client.delete(f"/follows/{SEVERANCE}")  # the show stays in the DB, but isn't followed
     response = client.put(f"/ratings/{SEVERANCE}", json={"rating": 8})
-    assert response.status_code == 409
+    assert response.status_code == 200
+
+
+def test_rating_show_not_in_db_syncs_it(client):
+    # I never followed Severance, so rating it must copy it from (fake) TMDB first
+    response = client.put(f"/ratings/{SEVERANCE}", json={"rating": 9})
+    assert response.status_code == 200
+    show = client.get(f"/shows/{SEVERANCE}").json()
+    assert show["my_rating"] == 9
+    assert show["is_followed"] is False
 
 
 def test_rating_unknown_show_returns_404(client):

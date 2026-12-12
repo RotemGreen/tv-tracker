@@ -1,7 +1,8 @@
 """The FastAPI app: every endpoint of the API.
 Errors: raise HTTPException(status_code=..., detail="...")
 404 not found. 409 clashes with current state. 422 invalid input. 502 TMDB failed.
-Decisions: user must follow a show to rate it; unfollowing keeps the rating.
+Decisions: I can rate a show without following it (a show not in my DB is synced
+first); unfollowing keeps the rating.
 """
 
 import os
@@ -266,16 +267,19 @@ def get_show(show_id: int, conn=Depends(get_db)):
 
 # PUT /ratings/{show_id}
 @app.put("/ratings/{show_id}", response_model=RatingOut)
-def rate_show(show_id: int, rating_in: RatingIn, conn=Depends(get_db)):
-    # the show must be in the DB
+def rate_show(show_id: int, rating_in: RatingIn, conn=Depends(get_db), tmdb=Depends(get_tmdb)):
+    # I don't need to follow a show to rate it (Level 4 decision).
+    # If the show isn't in my DB yet, I copy it from TMDB first (same as follow).
     show_row = conn.execute("SELECT 1 FROM shows WHERE id = %s;", (show_id,)).fetchone()
     if show_row is None:
-        raise HTTPException(status_code=404, detail="Show not found")
-
-    # you can only rate a show you follow
-    follow_row = conn.execute("SELECT 1 FROM follows WHERE show_id = %s;", (show_id,)).fetchone()
-    if follow_row is None:
-        raise HTTPException(status_code=409, detail="Follow the show before rating it")
+        try:
+            sync_show(tmdb, conn, show_id)
+        except httpx.HTTPStatusError as e:
+            if e.response.status_code == 404:
+                raise HTTPException(status_code=404, detail="TMDB has no show with this id")
+            raise HTTPException(status_code=502, detail="TMDB is not available right now")
+        except RuntimeError:
+            raise HTTPException(status_code=502, detail="TMDB is not available right now")
 
     # insert the rating, or replace the old one
     conn.execute(

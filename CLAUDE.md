@@ -79,14 +79,29 @@ directly; everything goes through the API.
 - Level 7, AWS deploy on the FREE plan only (never upgrade; 6-month limit)
 - Level 8, README, CV entry, tag v1.0
 
-## Current level: Level 3, backend API
-Done: 3.1-3.10. All 8 endpoints are in `backend/app/main.py`, models in
-`backend/app/schemas.py` (each file has a note at the top explaining it).
-Next: 3.11 try the whole flow end to end in /docs, then 3.12-3.14 tests
-(pytest + TestClient), then 3.15 commit "Level 3: API".
-Decisions in the API: follow = sync_show() + insert into follows; rating a show
-you don't follow = 409; unfollowing keeps the rating; one DB connection per
-request (get_db), one shared TMDB client (get_tmdb).
+## Current level: Level 4, recommender
+Level 3: all 8 endpoints in `backend/app/main.py`, models in
+`backend/app/schemas.py`, tests in `tests/` (17 model tests + 26 API tests,
+test DB `tv_test`, fake TMDB in `tests/conftest.py`). Still to confirm: full
+pytest run (43 passed) and commit/push.
+Decisions in the API: follow = sync_show() + insert into follows; rating does
+NOT require following (a show missing from the DB is synced first, step 4.2);
+unfollowing keeps the rating; one DB connection per request (get_db), one
+shared TMDB client (get_tmdb).
+Level 4 next: 4.2 change PUT /ratings (drop the follow check, sync if missing,
+update its tests), then rate 15-20 real shows.
+Level 4 decisions:
+- Taste profile: weight = sum of my deviations from my overall average / (n + 2)
+  (shrinkage, k = 2), for genres and for creators.
+- Candidates: TMDB /3/tv/{id}/recommendations for my top-rated shows +
+  /3/discover/tv for my best genres; drop rated shows and duplicates; keep ~40;
+  one /3/tv/{id} details call each for genres + creators; kept in memory only
+  (never sync_show for candidates).
+- Score = average of the candidate's genre weights + 1 if it shares a creator
+  with a positive weight + 0.1 * TMDB vote_average. Top 10, each with a reason.
+- Pure functions in `backend/recommender/` (no DB, no TMDB); the endpoint
+  gathers data and calls them. Described as content-based scoring with TMDB
+  candidates (TMDB uses other people's data).
 
 ## Website design (step 3.4)
 Whiteboard: https://claude.ai/artifact/8fHPPGRqiuv8aD6cKsP9Bb
@@ -101,8 +116,8 @@ Whiteboard: https://claude.ai/artifact/8fHPPGRqiuv8aD6cKsP9Bb
 - Recommendations: ~10 shows, each with a reason (Level 4).
 - My Stats (optional): favorite show, favorite genre, finished favorites, counts.
 - Decisions: rate whole shows only (no episode ratings); no watched-episode
-  tracking for now; follow = sync from TMDB + save; you must follow a show
-  before rating it.
+  tracking for now; follow = sync from TMDB + save; rating does not
+  require following (changed in Level 4).
 
 ## Decisions already made
 - No real A/B testing (one user = no statistical meaning). Use the offline

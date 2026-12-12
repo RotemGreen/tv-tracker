@@ -113,13 +113,13 @@ call(16, "PUT", f"/ratings/{SEVERANCE}", 422, json={"rating": 11})
 # ---------- unfollow ----------
 call(17, "DELETE", f"/follows/{SEVERANCE}", 204)
 call(18, "DELETE", f"/follows/{SEVERANCE}", 404)
-call(19, "PUT", f"/ratings/{SEVERANCE}", 409, json={"rating": 8})
+call(19, "PUT", f"/ratings/{SEVERANCE}", 200, json={"rating": 8})  # no follow needed to rate
 
 r = call(20, "GET", f"/shows/{SEVERANCE}", 200)
 if r.status_code == 200:
     show = r.json()
     report("20b", show["is_followed"] is False, "is_followed is false after unfollow")
-    report("20c", show["my_rating"] == 7, "rating was kept after unfollow")
+    report("20c", show["my_rating"] == 8, "rating works and is kept after unfollow")
 
 # ---------- remove rating ----------
 call(21, "DELETE", f"/ratings/{SEVERANCE}", 204)
