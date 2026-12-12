@@ -1,9 +1,6 @@
-"""Rates my real shows through my running API (step 4.2).
-For each show I search TMDB by name, take the top result, and PUT my rating.
-Rating a show that isn't in my DB syncs it first, so this takes a minute.
-
-Run:  python -m scripts.rate_my_shows --dry-run   (only shows which show each name matches)
-      python -m scripts.rate_my_shows             (really rates them)
+"""Rates my real shows through my running API.
+For each show search TMDB by name, take the top result, and PUT my rating.
+Rating a show that isn't in my DB syncs it first.
 If a name matches the wrong show, I put its TMDB id instead of the name.
 """
 import sys
