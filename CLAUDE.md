@@ -63,7 +63,7 @@ directly; everything goes through the API.
 - No seasons table; each episode has `season_number`.
 - Linking tables `show_genres`, `show_creators` (many-to-many).
 - `episodes`: UNIQUE (show_id, season_number, episode_number).
-- `ratings`: CHECK 1..10. One rating and one follow per show (single user, no login).
+- `ratings`: NUMERIC(3,1), CHECK 1..10 (one decimal allowed, e.g. 9.5; changed in step 4.2). One rating and one follow per show (single user, no login).
 - `raw_tmdb`: full original JSON per (endpoint, tmdb_id).
 - No index on `episodes.air_date` yet, on purpose (Level 6 measures it).
 

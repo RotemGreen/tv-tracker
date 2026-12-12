@@ -30,12 +30,12 @@ class FollowOut(BaseModel):
 
 # PUT /ratings/{show_id}
 class RatingIn(BaseModel):
-    rating: int = Field(ge=1, le=10)
+    rating: float = Field(ge=1, le=10)  # one decimal allowed, e.g. 9.5
 
 
 class RatingOut(BaseModel):
     show_id: int
-    rating: int
+    rating: float
 
 
 # GET /episodes/upcoming
@@ -90,5 +90,5 @@ class ShowDetailsOut(BaseModel):
     genres: list[str]
     creators: list[str]
     is_followed: bool
-    my_rating: int | None = None  # None = not rated yet
+    my_rating: float | None = None  # None = not rated yet
     seasons: list[SeasonOut]

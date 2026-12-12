@@ -218,7 +218,7 @@ def get_show(show_id: int, conn=Depends(get_db)):
     is_followed = follow_row is not None
 
     rating_row = conn.execute(
-        "SELECT rating FROM ratings WHERE show_id = %s;", (show_id,)
+        "SELECT rating::float FROM ratings WHERE show_id = %s;", (show_id,)
     ).fetchone()
     if rating_row is None:
         my_rating = None

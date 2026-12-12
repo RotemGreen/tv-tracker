@@ -52,7 +52,7 @@ CREATE TABLE follows (
 
 CREATE TABLE ratings (
     show_id          BIGINT REFERENCES shows(id) ON DELETE CASCADE, -- showid must exist in shows table, if show is deleted, delete the row in this table as well
-    rating           INT NOT NULL CHECK (rating >= 1 AND rating <= 10), -- rating must be between 1 and 10
+    rating           NUMERIC(3,1) NOT NULL CHECK (rating >= 1 AND rating <= 10), -- rating must be between 1 and 10, one decimal allowed (e.g. 9.5)
     rated_at         TIMESTAMPTZ NOT NULL DEFAULT now(), 
     PRIMARY KEY (show_id)
 );

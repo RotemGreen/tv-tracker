@@ -147,6 +147,17 @@ def test_rating_11_is_refused():
         RatingIn(rating=11)
 
 
+def test_rating_with_decimal_is_accepted():
+    rating = RatingIn(rating=9.5)
+    assert rating.rating == 9.5
+
+
+def test_rating_10_5_is_refused():
+    # just above the top boundary, now that decimals are allowed
+    with pytest.raises(ValidationError):
+        RatingIn(rating=10.5)
+
+
 # ---------- FollowIn ----------
 def test_follow_without_show_id_is_refused():
     with pytest.raises(ValidationError):
