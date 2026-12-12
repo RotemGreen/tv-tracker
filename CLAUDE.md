@@ -55,7 +55,10 @@ directly; everything goes through the API.
 - `backend/sync/smoke_test.py`: first TMDB call, proves the token works.
 - `backend/app/main.py`: FastAPI app, all endpoints.
 - `backend/app/schemas.py`: the API's In/Out models.
-- `backend/recommender/`: empty, Level 4.
+- `backend/recommender/`: Level 4. `data.py` (reads my ratings + genre names
+  from the DB), `profile.py` (taste profile, pure), `candidates.py` (TMDB
+  candidates, tmdb passed in), `score.py` (pure), `recommend.py` (`recommend()`
+  glues them: top n with a reason).
 - `sql/schema.sql`, `sql/queries.sql`, `sql/fake_data.sql`.
 
 ## Database design decisions
@@ -88,17 +91,22 @@ Decisions in the API: follow = sync_show() + insert into follows; rating does
 NOT require following (a show missing from the DB is synced first, step 4.2);
 unfollowing keeps the rating; one DB connection per request (get_db), one
 shared TMDB client (get_tmdb).
-Level 4 next: 4.2 change PUT /ratings (drop the follow check, sync if missing,
-update its tests), then rate 15-20 real shows.
+Level 4 status: 4.2-4.7 done (26 real ratings, one decimal allowed;
+`GET /recommendations?n=10` in main.py, model `RecommendationOut`: id, name,
+poster_path, reason, score; fewer than 3 ratings = empty list; 422 n not 1-40;
+502 TMDB failed). Next: 4.8 unit tests, 4.9 commit.
 Level 4 decisions:
 - Taste profile: weight = sum of my deviations from my overall average / (n + 2)
   (shrinkage, k = 2), for genres and for creators.
-- Candidates: TMDB /3/tv/{id}/recommendations for my top-rated shows +
-  /3/discover/tv for my best genres; drop rated shows and duplicates; keep ~40;
+- Candidates: TMDB /3/tv/{id}/recommendations for my top 5 rated shows +
+  /3/discover/tv for pairs of my top 3 liked genres (with_genres "A,B" = AND);
+  PER_SOURCE = 5 results from each source; drop rated shows and duplicates;
+  keep up to 40; no language or Animation filter (my choice);
   one /3/tv/{id} details call each for genres + creators; kept in memory only
   (never sync_show for candidates).
 - Score = average of the candidate's genre weights + 1 if it shares a creator
-  with a positive weight + 0.1 * TMDB vote_average. Top 10, each with a reason.
+  with a positive weight + 0.05 * TMDB vote_average (TMDB_VOTE_FACTOR). Top 10,
+  each with a reason ("you rated X 9.4" or "because you like A and B").
 - Pure functions in `backend/recommender/` (no DB, no TMDB); the endpoint
   gathers data and calls them. Described as content-based scoring with TMDB
   candidates (TMDB uses other people's data).
