@@ -4,7 +4,7 @@ Errors: raise HTTPException(status_code=..., detail="...")
 Decisions: I can rate a show without following it (a show not in my DB is synced
 first); unfollowing keeps the rating.
 """
-
+from fastapi.middleware.cors import CORSMiddleware
 import os
 import httpx
 from dotenv import load_dotenv
@@ -21,6 +21,18 @@ from backend.recommender.recommend import recommend
 
 load_dotenv()
 app = FastAPI(title="TV Tracker")
+# handling CORS
+FRONTEND_ORIGINS = [
+    "http://localhost:5173",
+    "http://127.0.0.1:5173",
+]
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=FRONTEND_ORIGINS,
+    allow_methods=["GET", "POST", "PUT", "DELETE"], # all the methods my API uses
+    allow_headers=["Content-Type"], # needed for JSON bodies (follow, rate)
+)
 tmdb_client = TMDBClient(os.environ["TMDB_TOKEN"])  # one client for the whole app
 
 def get_tmdb():
