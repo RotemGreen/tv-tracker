@@ -5,6 +5,7 @@ import Watchlist from "./components/Watchlist";
 import ShowPage from "./components/ShowPage";
 import Upcoming from "./components/Upcoming";
 import Recommendations from "./components/Recommendations";
+import Footer from "./components/Footer";
 import headerImg from "./assets/header.png";
 
 // My website's main component. It owns my watchlist, so the search box and the watchlist table use the same data
@@ -54,6 +55,7 @@ function App() {
           <img src={headerImg} alt="TV Tracker" className="logo" />
         </header>
         <ShowPage showId={selectedShowId} onBack={() => setSelectedShowId(null)} />
+        <Footer />
       </div>
     );
   }
@@ -88,6 +90,8 @@ function App() {
       {activeTab === "upcoming" && <Upcoming onOpenShow={setSelectedShowId} />}
     
       {activeTab === "recs" && (<Recommendations followedIds={followedIds} onFollowed={loadWatchlist} />)}
+
+      <Footer />
     </div>
 
   );
