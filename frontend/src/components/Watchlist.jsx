@@ -2,7 +2,11 @@ import Poster from "./Poster";
 
 // My watchlist table: the shows I follow, their next episode, and an unfollow button
 // App gives it the data so it has no state of its own
-function Watchlist({ shows, onUnfollow, onOpenShow }) {
+function Watchlist({ shows, loading, onUnfollow, onOpenShow }) {
+  // Check loading first: before the first answer my list is [] too, but that doesn't mean empty
+  if (loading) {
+    return <p>Loading my watchlist...</p>;
+  }
   if (shows.length === 0) {
     return <p>You don't follow any shows yet, search to follow one</p>;
   }

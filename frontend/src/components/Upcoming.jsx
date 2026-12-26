@@ -21,22 +21,38 @@ function Upcoming({ onOpenShow }) {
   const [unit, setUnit] = useState("days");     // days, weeks or months
   const [episodes, setEpisodes] = useState([]); // from GET /episodes/upcoming
   const [message, setMessage] = useState("");   // an error
+  const [loading, setLoading] = useState(true); // true while I wait for the answer
 
   // The range in days: must be beteween 1-365
   const days = Math.min(Math.max(1, Number(amount) * DAYS_PER_UNIT[unit]), MAX_DAYS);
 
   // Load again whenever the range changes
   useEffect(() => {
+    let ignore = false; // becomes true if the range changes before my answer arrives
+
     async function load() {
+      setLoading(true);
       try {
         const data = await apiGet(`/episodes/upcoming?days=${days}`);
-        setEpisodes(data);
-        setMessage("");
+        if (!ignore) {
+          setEpisodes(data);
+          setMessage("");
+        }
       } catch (error) {
-        setMessage("Could not load upcoming episodes. Is the API running?");
+        if (!ignore) {
+          setMessage("Could not load upcoming episodes. Is the API running?");
+        }
+      } finally {
+        if (!ignore) {
+          setLoading(false);
+        }
       }
     }
+
     load();
+    return () => {
+      ignore = true; // cleanup: React runs this before the next load, so a late old answer is dropped
+    };
   }, [days]);
 
   // Group the episodes by air date
@@ -65,7 +81,8 @@ function Upcoming({ onOpenShow }) {
       </p>
 
       {message && <p>{message}</p>}
-      {episodes.length === 0 && !message && <p>No episodes in this range.</p>}
+      {loading && <p>Loading...</p>}
+      {!loading && episodes.length === 0 && !message && <p>No episodes in this range.</p>}
 
       {Object.entries(byDay).map(([day, eps]) => (
         <div key={day}>

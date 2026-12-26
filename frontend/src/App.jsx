@@ -11,7 +11,8 @@ function App() {
   const [watchlist, setWatchlist] = useState([]); // my followed shows, from GET /follows
   const [message, setMessage] = useState(""); // an error / note 
   const [selectedShowId, setSelectedShowId] = useState(null); // null = main page, a number = that show's page
-  const [activeTab, setActiveTab] = useState("watchlist"); // which tab is open: "watchlist" or "upcoming"
+  const [activeTab, setActiveTab] = useState("watchlist"); // which tab is open: "watchlist", "upcoming" or "recs"
+  const [loadingWatchlist, setLoadingWatchlist] = useState(true); // true only until the first load finishes
 
   // Load (or reload) my watchlist from the API
   async function loadWatchlist() {
@@ -21,6 +22,8 @@ function App() {
       setMessage("");
     } catch (error) {
       setMessage("Could not load my watchlist. Is the API running?");
+    } finally {
+      setLoadingWatchlist(false); // never set back to true, so reloads don't make the table flicker
     }
   }
 
@@ -73,7 +76,7 @@ function App() {
       {activeTab === "watchlist" && (
         <>
           <SearchFollow followedIds={followedIds} onFollowed={loadWatchlist} />
-          <Watchlist shows={watchlist} onUnfollow={handleUnfollow} onOpenShow={setSelectedShowId} />
+          <Watchlist shows={watchlist} loading={loadingWatchlist} onUnfollow={handleUnfollow} onOpenShow={setSelectedShowId} />
         </>
       )}
 

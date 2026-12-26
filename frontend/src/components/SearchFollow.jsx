@@ -8,6 +8,7 @@ function SearchFollow({ followedIds, onFollowed }) {
   const [results, setResults] = useState([]); // the list of shows the search returned
   const [message, setMessage] = useState(""); // note / error
   const [pendingId, setPendingId] = useState(null); // the show I'm following right now (null = none)
+  const [searching, setSearching] = useState(false); // true while I wait for search results
 
   async function handleSearch(e) {
     e.preventDefault(); // stop the browser from reloading the page
@@ -16,17 +17,19 @@ function SearchFollow({ followedIds, onFollowed }) {
         return;
     }
     setMessage("");
+    setSearching(true);
     try {
-        const data = await apiGet(`/search?query=${encodeURIComponent(query)}`); // wait for the results from the API
-        setResults(data);
-        if (data.length === 0) {
-            setMessage("No shows found");
-        }
-    } 
-    catch (error) {
+      const data = await apiGet(`/search?query=${encodeURIComponent(query)}`); // wait for the results from the API
+      setResults(data);
+      if (data.length === 0) {
+        setMessage("No shows found");
+      }
+    } catch (error) {
       setMessage("Search failed. Is the API running?");
+    } finally {
+      setSearching(false);
     }
-    }    
+  }
 
   async function handleFollow(showId) {
     setPendingId(showId); // show "Following..." on this row while I wait
@@ -54,7 +57,9 @@ function SearchFollow({ followedIds, onFollowed }) {
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Show name"
         />
-        <button type="submit">Search</button>
+        <button type="submit" disabled={searching}>
+          {searching ? "Searching..." : "Search"}
+        </button>
       </form>
 
       {message && <p>{message}</p>}

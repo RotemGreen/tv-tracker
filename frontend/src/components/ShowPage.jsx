@@ -7,6 +7,7 @@ function ShowPage({ showId, onBack }) {
   const [details, setDetails] = useState(null); // the show from GET /shows/{id} (null = still loading)
   const [ratingInput, setRatingInput] = useState(""); // from the rating box
   const [message, setMessage] = useState(""); // a note / error
+  const [saving, setSaving] = useState(false); // true while a rating is being saved or removed
 
   // Load the show when the page opens, and again if showId changes
   useEffect(() => {
@@ -29,24 +30,30 @@ function ShowPage({ showId, onBack }) {
       setMessage("A rating must be a number from 1 to 10");
       return;
     }
+    setSaving(true);
     try {
       await apiPut(`/ratings/${showId}`, { rating: rating });
       setDetails({ ...details, my_rating: rating }); // a new object with my new rating
       setMessage("Rating saved.");
     } catch (error) {
       setMessage("Saving the rating failed. Try again");
+    } finally {
+      setSaving(false);
     }
   }
 
   async function handleRemoveRating() {
+    setSaving(true);
     try {
       await apiDelete(`/ratings/${showId}`);
     } catch (error) {
       if (error.status !== 404) { // 404 = no rating anyway, which is fine
         setMessage("Removing the rating failed. Try again.");
+        setSaving(false);
         return;
       }
     }
+    setSaving(false);
     setDetails({ ...details, my_rating: null });
     setRatingInput("");
     setMessage("Rating removed.");
@@ -87,9 +94,11 @@ function ShowPage({ showId, onBack }) {
           value={ratingInput}
           onChange={(e) => setRatingInput(e.target.value)}
         />
-        <button type="submit">Save rating</button>
+        <button type="submit" disabled={saving}>
+          {saving ? "Saving..." : "Save rating"}
+        </button>
         {details.my_rating !== null && (
-          <button type="button" onClick={handleRemoveRating}>
+          <button type="button" onClick={handleRemoveRating} disabled={saving}>
             Remove rating
           </button>
         )}
