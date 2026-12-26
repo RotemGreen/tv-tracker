@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { apiGet, apiPut, apiDelete } from "../api";
+import Poster from "./Poster";
 
 // One show's page: details, my rating (set, change or remove), seasons and episodes.
 function ShowPage({ showId, onBack }) {
@@ -66,6 +67,7 @@ function ShowPage({ showId, onBack }) {
       <button onClick={onBack}>← Back</button>
 
       <h2>{details.name}</h2>
+      <Poster path={details.poster_path} size="w342" name={details.name} />
       <p>{details.overview}</p>
       <p>
         {details.genres.join(", ")} · First aired {details.first_air_date ?? "?"} · {details.status ?? "?"}

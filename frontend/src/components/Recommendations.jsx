@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { apiGet, apiPost } from "../api";
+import Poster from "./Poster";
 
 // My recommendations: based on the backend recommendations logic
 function Recommendations({ followedIds, onFollowed }) {
@@ -65,6 +66,7 @@ function Recommendations({ followedIds, onFollowed }) {
         <table>
           <thead>
             <tr>
+              <th></th>
               <th>Name</th>
               <th>Score</th>
               <th>Why</th>
@@ -74,6 +76,9 @@ function Recommendations({ followedIds, onFollowed }) {
           <tbody>
             {recs.map((rec) => (
               <tr key={rec.id}>
+                <td>
+                <Poster path={rec.poster_path} size="w92" name={rec.name} />
+                </td>
                 <td>{rec.name}</td>
                 <td>{rec.score.toFixed(2)}</td>
                 <td>{rec.reason}</td>

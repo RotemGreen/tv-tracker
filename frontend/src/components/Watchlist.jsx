@@ -1,3 +1,5 @@
+import Poster from "./Poster";
+
 // My watchlist table: the shows I follow, their next episode, and an unfollow button
 // App gives it the data so it has no state of its own
 function Watchlist({ shows, onUnfollow, onOpenShow }) {
@@ -11,6 +13,7 @@ function Watchlist({ shows, onUnfollow, onOpenShow }) {
       <table>
         <thead>
           <tr>
+            <th></th>
             <th>Name</th>
             <th>Genres</th>
             <th>First aired</th>
@@ -21,6 +24,9 @@ function Watchlist({ shows, onUnfollow, onOpenShow }) {
         <tbody>
           {shows.map((show) => (
             <tr key={show.id}>
+              <td>
+                <Poster path={show.poster_path} size="w92" name={show.name} />
+              </td>
               <td>
                 <button onClick={() => onOpenShow(show.id)}>{show.name}</button>
               </td>

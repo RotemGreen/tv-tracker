@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { apiGet, apiPost } from "../api";
+import Poster from "./Poster";
 
 // The search box: search TMDB through my API and follow shows from the results
 function SearchFollow({ followedIds, onFollowed }) {
@@ -59,6 +60,7 @@ function SearchFollow({ followedIds, onFollowed }) {
       {message && <p>{message}</p>}
       {results.map((show) => (
         <div key={show.id}>
+          <Poster path={show.poster_path} size="w92" name={show.name} />{" "}
           {show.name} ({show.first_air_date ? show.first_air_date.slice(0, 4) : "?"}){" "}
           {followedIds.includes(show.id) ? (
             <span>Following</span>
@@ -68,6 +70,7 @@ function SearchFollow({ followedIds, onFollowed }) {
             <button onClick={() => handleFollow(show.id)}>Follow</button>
           )}
         </div>
+        
       ))}
     </div>
   );
