@@ -64,7 +64,7 @@ function SearchFollow({ followedIds, onFollowed }) {
 
       {message && <p>{message}</p>}
       {results.map((show) => (
-        <div key={show.id}>
+        <div key={show.id} className="result">
           <Poster path={show.poster_path} size="w92" name={show.name} />{" "}
           {show.name} ({show.first_air_date ? show.first_air_date.slice(0, 4) : "?"}){" "}
           {followedIds.includes(show.id) ? (

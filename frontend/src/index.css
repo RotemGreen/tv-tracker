@@ -1,111 +1,190 @@
+/* My site's styles. Colors are taken from my logo and live in variables, so I change them in one place. */
 :root {
-  --text: #6b6375;
-  --text-h: #08060d;
-  --bg: #fff;
-  --border: #e5e4e7;
-  --code-bg: #f4f3ec;
-  --accent: #aa3bff;
-  --accent-bg: rgba(170, 59, 255, 0.1);
-  --accent-border: rgba(170, 59, 255, 0.5);
-  --social-bg: rgba(244, 243, 236, 0.5);
-  --shadow:
-    rgba(0, 0, 0, 0.1) 0 10px 15px -3px, rgba(0, 0, 0, 0.05) 0 4px 6px -2px;
+  --bg: #fef7f3;           /* the logo's cream background */
+  --card: #ffffff;
+  --screen: #f8ebe0;       /* the TV screen's cream */
+  --text: #4a3335;
+  --muted: #9a7d7e;
+  --border: #f0dcd7;
+  --accent: #a86e70;       /* the logo's rose text */
+  --accent-dark: #8b5658;  /* the logo's outlines */
+  --accent-pink: #e1aea9;  /* the logo's swoosh */
+  --accent-light: #f8e6e2;
 
-  --sans: system-ui, 'Segoe UI', Roboto, sans-serif;
-  --heading: system-ui, 'Segoe UI', Roboto, sans-serif;
-  --mono: ui-monospace, Consolas, monospace;
-
-  font: 18px/145% var(--sans);
-  letter-spacing: 0.18px;
-  color-scheme: light dark;
+  font-family: system-ui, "Segoe UI", Roboto, sans-serif;
+  font-size: 16px;
+  line-height: 1.5;
   color: var(--text);
   background: var(--bg);
-  font-synthesis: none;
-  text-rendering: optimizeLegibility;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
-
-  @media (max-width: 1024px) {
-    font-size: 16px;
-  }
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --text: #9ca3af;
-    --text-h: #f3f4f6;
-    --bg: #16171d;
-    --border: #2e303a;
-    --code-bg: #1f2028;
-    --accent: #c084fc;
-    --accent-bg: rgba(192, 132, 252, 0.15);
-    --accent-border: rgba(192, 132, 252, 0.5);
-    --social-bg: rgba(47, 48, 58, 0.5);
-    --shadow:
-      rgba(0, 0, 0, 0.4) 0 10px 15px -3px, rgba(0, 0, 0, 0.25) 0 4px 6px -2px;
-  }
-
-  #social .button-icon {
-    filter: invert(1) brightness(2);
-  }
+* {
+  box-sizing: border-box; /* width includes padding and border */
 }
 
 body {
   margin: 0;
 }
 
-#root {
-  width: 1126px;
-  max-width: 100%;
+/* The page: centered, not wider than 1000px */
+.app {
+  max-width: 1000px;
   margin: 0 auto;
-  text-align: center;
-  border-inline: 1px solid var(--border);
-  min-height: 100svh;
+  padding: 16px 16px 48px;
+}
+
+/* ---------- Header with my logo ---------- */
+.site-header {
   display: flex;
-  flex-direction: column;
-  box-sizing: border-box;
+  justify-content: center;
+  padding: 8px 0 4px;
+}
+.logo {
+  width: 100%;
+  max-width: 440px; /* never wider than this, smaller on narrow screens */
+  height: auto;     /* keep the logo's proportions */
 }
 
-h1,
-h2 {
-  font-family: var(--heading);
-  font-weight: 500;
-  color: var(--text-h);
+/* Headings in a rounded serif, like the logo */
+h2,
+h3 {
+  font-family: "Fraunces", Georgia, serif;
+  color: var(--accent-dark);
+}
+h2 { margin: 24px 0 12px; font-size: 24px; }
+h3 { margin: 20px 0 8px; font-size: 17px; }
+p  { margin: 8px 0; }
+
+/* ---------- Buttons ---------- */
+button {
+  font: inherit;
+  padding: 6px 16px;
+  border: 1px solid var(--accent);
+  border-radius: 999px; /* pill shape */
+  background: var(--accent);
+  color: white;
+  cursor: pointer;
+}
+button:hover { background: var(--accent-dark); border-color: var(--accent-dark); }
+button:disabled { opacity: 0.5; cursor: default; }
+button:disabled:hover { background: var(--accent); border-color: var(--accent); }
+
+/* Show names that open a show page: look like links, not buttons */
+button.link {
+  background: none;
+  border: none;
+  padding: 0;
+  color: var(--accent-dark);
+  font-weight: 600;
+  text-align: left;
+  border-radius: 0;
+}
+button.link:hover { background: none; text-decoration: underline; }
+
+/* ---------- Tabs ---------- */
+.tabs {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  padding-bottom: 12px;
+  border-bottom: 2px solid var(--accent-pink);
+}
+.tabs button {
+  background: none;
+  border-color: transparent;
+  color: var(--muted);
+}
+.tabs button:hover { background: var(--accent-light); border-color: transparent; }
+/* The open tab is the disabled one (from App.jsx), so I style it as "active" */
+.tabs button:disabled,
+.tabs button:disabled:hover {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: white;
+  font-weight: 600;
+  opacity: 1;
 }
 
-h1 {
-  font-size: 56px;
-  letter-spacing: -1.68px;
-  margin: 32px 0;
-  @media (max-width: 1024px) {
-    font-size: 36px;
-    margin: 20px 0;
-  }
+/* ---------- Forms ---------- */
+form {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 12px;
 }
-h2 {
-  font-size: 24px;
-  line-height: 118%;
-  letter-spacing: -0.24px;
-  margin: 0 0 8px;
-  @media (max-width: 1024px) {
-    font-size: 20px;
-  }
+input,
+select {
+  font: inherit;
+  padding: 6px 12px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--card);
+  color: var(--text);
 }
-p {
-  margin: 0;
+input:focus,
+select:focus {
+  outline: 2px solid var(--accent-pink); /* a rose ring on the box I'm typing in */
+}
+input[type="number"] { width: 90px; }
+
+/* ---------- Tables (watchlist, recommendations) ---------- */
+table {
+  width: 100%;
+  border-collapse: collapse; /* no double lines between cells */
+  background: var(--card);
+  border-radius: 14px;
+  overflow: hidden;          /* so the corners stay rounded */
+  box-shadow: 0 2px 6px rgba(139, 86, 88, 0.12);
+}
+th,
+td {
+  padding: 10px 12px;
+  text-align: left;
+  vertical-align: middle;
+  border-bottom: 1px solid var(--border);
+}
+th {
+  font-size: 13px;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  color: var(--accent);
+  background: var(--accent-light);
+}
+tr:last-child td { border-bottom: none; }
+tbody tr:hover { background: var(--bg); }
+
+/* ---------- Search results ---------- */
+.result {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 12px;
+  background: var(--card);
+  border-bottom: 1px solid var(--border);
 }
 
-code,
-.counter {
-  font-family: var(--mono);
-  display: inline-flex;
-  border-radius: 4px;
-  color: var(--text-h);
+/* ---------- Posters ---------- */
+img { border-radius: 8px; display: block; }
+.logo { border-radius: 0; }
+.poster-missing {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 8px;
+  background: var(--screen);
+  border: 1px solid var(--border);
+  color: var(--muted);
+  font-size: 12px;
 }
 
-code {
-  font-size: 15px;
-  line-height: 135%;
-  padding: 4px 8px;
-  background: var(--code-bg);
+/* ---------- Show page seasons ---------- */
+details {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 8px 14px;
+  margin-bottom: 8px;
 }
+summary { cursor: pointer; font-weight: 600; color: var(--accent-dark); }
+ul { padding-left: 20px; }
+li { margin: 4px 0; }

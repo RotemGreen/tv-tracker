@@ -32,7 +32,7 @@ function Watchlist({ shows, loading, onUnfollow, onOpenShow }) {
                 <Poster path={show.poster_path} size="w92" name={show.name} />
               </td>
               <td>
-                <button onClick={() => onOpenShow(show.id)}>{show.name}</button>
+                <button className="link" onClick={() => onOpenShow(show.id)}>{show.name}</button>
               </td>
               <td>{show.genres.join(", ")}</td>
               <td>{show.first_air_date ?? "?"}</td>

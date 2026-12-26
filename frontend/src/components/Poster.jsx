@@ -9,8 +9,9 @@ function Poster({ path, size = "w92", name }) {
   const height = Math.round(width * 1.5); // posters are 2:3
 
   if (!path) {
+    // width/height change per size, so they stay inline; the rest is in index.css
     return (
-      <div style={{ width: width, height: height, backgroundColor: "#ccc", display: "inline-block" }}>
+      <div className="poster-missing" style={{ width: width, height: height }}>
         No poster
       </div>
     );

@@ -5,6 +5,7 @@ import Watchlist from "./components/Watchlist";
 import ShowPage from "./components/ShowPage";
 import Upcoming from "./components/Upcoming";
 import Recommendations from "./components/Recommendations";
+import headerImg from "./assets/header.png";
 
 // My website's main component. It owns my watchlist, so the search box and the watchlist table use the same data
 function App() {
@@ -48,17 +49,21 @@ function App() {
   // A show is open: draw its page instead of the main page
   if (selectedShowId !== null) {
     return (
-      <div>
-        <h1>TV Tracker</h1>
+      <div className="app">
+        <header className="site-header">
+          <img src={headerImg} alt="TV Tracker" className="logo" />
+        </header>
         <ShowPage showId={selectedShowId} onBack={() => setSelectedShowId(null)} />
       </div>
     );
   }
   return (
-    <div>
-      <h1>TV Tracker</h1>
+    <div className="app">
+      <header className="site-header">
+        <img src={headerImg} alt="TV Tracker" className="logo" />
+      </header>
 
-      <nav>
+      <nav className="tabs">
         <button onClick={() => setActiveTab("watchlist")} disabled={activeTab === "watchlist"}>
           My Watchlist
         </button>{" "}

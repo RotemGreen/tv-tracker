@@ -90,7 +90,7 @@ function Upcoming({ onOpenShow }) {
           <ul>
             {eps.map((ep) => (
               <li key={`${ep.show_id}-${ep.season_number}-${ep.episode_number}`}>
-                <button onClick={() => onOpenShow(ep.show_id)}>{ep.show_name}</button>{" "}
+                <button className="link" onClick={() => onOpenShow(ep.show_id)}>{ep.show_name}</button>{" "}
                 S{ep.season_number}E{ep.episode_number} · {ep.name}
               </li>
             ))}
