@@ -37,3 +37,16 @@ export async function apiDelete(path) {
     throw apiError(response, path);
   }
 }
+
+// PUT a JSON body to my API
+export async function apiPut(path, body) {
+  const response = await fetch(`${API_URL}${path}`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  if (!response.ok) {
+    throw apiError(response, path);
+  }
+  return response.json();
+}

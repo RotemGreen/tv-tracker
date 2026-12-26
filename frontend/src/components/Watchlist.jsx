@@ -1,6 +1,6 @@
 // My watchlist table: the shows I follow, their next episode, and an unfollow button
 // App gives it the data so it has no state of its own
-function Watchlist({ shows, onUnfollow }) {
+function Watchlist({ shows, onUnfollow, onOpenShow }) {
   if (shows.length === 0) {
     return <p>You don't follow any shows yet, search to follow one</p>;
   }
@@ -21,7 +21,9 @@ function Watchlist({ shows, onUnfollow }) {
         <tbody>
           {shows.map((show) => (
             <tr key={show.id}>
-              <td>{show.name}</td>
+              <td>
+                <button onClick={() => onOpenShow(show.id)}>{show.name}</button>
+              </td>
               <td>{show.genres.join(", ")}</td>
               <td>{show.first_air_date ?? "?"}</td>
               <td>
