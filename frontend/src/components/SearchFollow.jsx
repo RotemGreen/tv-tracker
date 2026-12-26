@@ -2,10 +2,9 @@ import { useState } from "react";
 import { apiGet, apiPost } from "../api";
 
 // The search box: search TMDB through my API and follow shows from the results
-function SearchFollow() {
+function SearchFollow({ followedIds, onFollowed }) {
   const [query, setQuery] = useState("");
   const [results, setResults] = useState([]); // the list of shows the search returned
-  const [followedIds, setFollowedIds] = useState([]); // shows I followed from this page
   const [message, setMessage] = useState(""); // note / error
   const [pendingId, setPendingId] = useState(null); // the show I'm following right now (null = none)
 
@@ -32,11 +31,11 @@ function SearchFollow() {
     setPendingId(showId); // show "Following..." on this row while I wait
     try {
         await apiPost("/follows", { show_id: showId });
-        setFollowedIds([...followedIds, showId]); // add it, so its row shows "Following"
+        await onFollowed(); // tell App to reload the watchlist
     } 
     catch (error) {
         if (error.status === 409) {
-        setFollowedIds([...followedIds, showId]); // already following counts as followed
+            await onFollowed(); // tell App to reload the watchlist
       } else {
         setMessage("Follow failed. Try again.");
       }

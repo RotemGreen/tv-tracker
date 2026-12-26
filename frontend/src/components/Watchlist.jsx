@@ -1,0 +1,43 @@
+// My watchlist table: the shows I follow, their next episode, and an unfollow button
+// App gives it the data so it has no state of its own
+function Watchlist({ shows, onUnfollow }) {
+  if (shows.length === 0) {
+    return <p>You don't follow any shows yet, search to follow one</p>;
+  }
+
+  return (
+    <div>
+      <h2>My watchlist</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>Name</th>
+            <th>Genres</th>
+            <th>First aired</th>
+            <th>Next episode</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          {shows.map((show) => (
+            <tr key={show.id}>
+              <td>{show.name}</td>
+              <td>{show.genres.join(", ")}</td>
+              <td>{show.first_air_date ?? "?"}</td>
+              <td>
+                {show.next_episode
+                  ? `S${show.next_episode.season_number}E${show.next_episode.episode_number} · ${show.next_episode.air_date}`
+                  : "Nothing announced"}
+              </td>
+              <td>
+                <button onClick={() => onUnfollow(show.id)}>Unfollow</button>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+export default Watchlist;

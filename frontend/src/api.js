@@ -29,3 +29,11 @@ export async function apiPost(path, body) {
   }
   return response.json();
 }
+
+// DELETE a path on my API. answer is 204 with an empty body
+export async function apiDelete(path) {
+  const response = await fetch(`${API_URL}${path}`, { method: "DELETE" });
+  if (!response.ok) {
+    throw apiError(response, path);
+  }
+}
