@@ -4,6 +4,7 @@ import SearchFollow from "./components/SearchFollow";
 import Watchlist from "./components/Watchlist";
 import ShowPage from "./components/ShowPage";
 import Upcoming from "./components/Upcoming";
+import Recommendations from "./components/Recommendations";
 
 // My website's main component. It owns my watchlist, so the search box and the watchlist table use the same data
 function App() {
@@ -61,6 +62,10 @@ function App() {
         <button onClick={() => setActiveTab("upcoming")} disabled={activeTab === "upcoming"}>
           Upcoming
         </button>
+        {" "}
+        <button onClick={() => setActiveTab("recs")} disabled={activeTab === "recs"}>
+          Recommendations
+        </button>
       </nav>
 
       {message && <p>{message}</p>}
@@ -73,7 +78,10 @@ function App() {
       )}
 
       {activeTab === "upcoming" && <Upcoming onOpenShow={setSelectedShowId} />}
+    
+      {activeTab === "recs" && (<Recommendations followedIds={followedIds} onFollowed={loadWatchlist} />)}
     </div>
+
   );
 }
 
