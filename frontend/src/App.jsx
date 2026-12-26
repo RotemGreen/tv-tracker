@@ -3,13 +3,15 @@ import { apiGet, apiDelete } from "./api";
 import SearchFollow from "./components/SearchFollow";
 import Watchlist from "./components/Watchlist";
 import ShowPage from "./components/ShowPage";
+import Upcoming from "./components/Upcoming";
 
 // My website's main component. It owns my watchlist, so the search box and the watchlist table use the same data
 function App() {
   const [watchlist, setWatchlist] = useState([]); // my followed shows, from GET /follows
   const [message, setMessage] = useState(""); // an error / note 
   const [selectedShowId, setSelectedShowId] = useState(null); // null = main page, a number = that show's page
-  
+  const [activeTab, setActiveTab] = useState("watchlist"); // which tab is open: "watchlist" or "upcoming"
+
   // Load (or reload) my watchlist from the API
   async function loadWatchlist() {
     try {
@@ -51,9 +53,26 @@ function App() {
   return (
     <div>
       <h1>TV Tracker</h1>
+
+      <nav>
+        <button onClick={() => setActiveTab("watchlist")} disabled={activeTab === "watchlist"}>
+          My Watchlist
+        </button>{" "}
+        <button onClick={() => setActiveTab("upcoming")} disabled={activeTab === "upcoming"}>
+          Upcoming
+        </button>
+      </nav>
+
       {message && <p>{message}</p>}
-      <SearchFollow followedIds={followedIds} onFollowed={loadWatchlist} />
-      <Watchlist shows={watchlist} onUnfollow={handleUnfollow} onOpenShow={setSelectedShowId} />
+
+      {activeTab === "watchlist" && (
+        <>
+          <SearchFollow followedIds={followedIds} onFollowed={loadWatchlist} />
+          <Watchlist shows={watchlist} onUnfollow={handleUnfollow} onOpenShow={setSelectedShowId} />
+        </>
+      )}
+
+      {activeTab === "upcoming" && <Upcoming onOpenShow={setSelectedShowId} />}
     </div>
   );
 }
