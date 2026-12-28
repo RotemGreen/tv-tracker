@@ -22,11 +22,9 @@ from backend.app.auth import get_current_user
 
 load_dotenv()
 app = FastAPI(title="TV Tracker")
-# handling CORS
-FRONTEND_ORIGINS = [
-    "http://localhost:5173",
-    "http://127.0.0.1:5173",
-]
+# Sites allowed to call my API from the browser (CORS).
+# On Vercel, FRONTEND_ORIGINS is set in the project settings (comma-separated); locally the default is used.
+FRONTEND_ORIGINS = os.environ.get("FRONTEND_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173").split(",")
 
 app.add_middleware(
     CORSMiddleware,

@@ -100,7 +100,7 @@ Requirements: Python 3.10+, Docker, and a free [TMDB](https://www.themoviedb.org
 # 1. Install the Python packages
 python -m venv .venv
 .venv\Scripts\activate          # on macOS/Linux: source .venv/bin/activate
-pip install -r backend/requirements.txt
+pip install -r requirements.txt
 
 # 2. Create a .env file in the project root
 #    TMDB_TOKEN=<your TMDB read access token>
