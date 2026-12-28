@@ -1,17 +1,21 @@
 # Watch-Next TV Tracker
 
-A web app that tracks new episodes of the TV shows I follow, lets the user rate shows, and suggests new shows using my own recommendation logic based on those ratings.
+A web app that tracks new episodes of the TV shows you follow, lets you rate shows, and suggests new shows using my own recommendation logic based on those ratings.
 
-I built it as a personal project to practice backend engineering end to end: a data pipeline from an external API, a relational database, a REST API, a recommender, and tests.
+**Live:** [tv-tracker-rotem.vercel.app](https://tv-tracker-rotem.vercel.app) (sign in with any Google account; every account gets its own watchlist).
 
-**Status:** in progress. The backend, API and recommender work and are tested. The React frontend, CI and AWS deployment are next (see [Roadmap](#roadmap)).
+I built it as a personal project to practice software engineering end to end: a data pipeline from an external API, a relational database, a REST API, a recommender, a React frontend, login, tests and deployment.
+
+**Status:** live. Next: GitHub Actions CI, an index measured with `EXPLAIN ANALYZE`, and an offline evaluation of the recommender (see [Roadmap](#roadmap)).
 
 ## Features
 
+- **Accounts**: sign in with Google. Every user has their own follows, ratings and recommendations, and can't see anyone else's.
 - **Search and follow shows**: search TMDB by name and follow a show. Following copies the show and all its episodes into my database.
 - **Upcoming episodes**: see every episode of my followed shows that airs in the next N days (14 by default, up to a year).
 - **Ratings**: rate any show from 1 to 10 (one decimal, e.g. 9.5). A show that isn't in the database yet is synced first.
-- **Recommendations**: get the top shows I'm likely to enjoy, each with a reason, such as "you rated Succession 9.8" or "because you like Drama and Comedy".
+- **Recommendations**: get the top shows you're likely to enjoy, each with a reason, such as "because you like Drama and Comedy".
+- **Always current**: every followed show is re-synced from TMDB once a day, so new episodes and changed air dates show up by themselves.
 
 ## Tech stack
 
@@ -19,10 +23,12 @@ I built it as a personal project to practice backend engineering end to end: a d
 |---|---|
 | Language | Python |
 | API | FastAPI, Uvicorn, Pydantic |
-| Database | PostgreSQL 16 (in Docker), psycopg |
+| Database | PostgreSQL on Supabase (Docker locally, for tests), psycopg |
+| Login | Supabase Auth (Google sign-in), JWTs verified with PyJWT |
 | External data | TMDB API, httpx |
+| Frontend | React, Vite |
 | Tests | pytest, FastAPI TestClient |
-| Frontend (in progress) | React, Vite |
+| Hosting | Vercel (API as a Python function in Frankfurt, website as static files, daily scheduled sync) |
 
 ## Architecture
 
@@ -30,11 +36,15 @@ Data flows one way:
 
 ```
 TMDB API  ->  sync pipeline  ->  PostgreSQL  ->  FastAPI  ->  React website
-             (backend/sync)                    (backend/app)
+             (backend/sync)      (Supabase)     (backend/app)      |
+                                                    ^              |
+                                                    |   token      v
+                                                    +------  Supabase Auth (Google)
 ```
 
-- The **sync pipeline** is the only code that writes TMDB data into the database.
+- The **sync pipeline** is the only code that writes TMDB data into the database. It runs when a show is followed, and once a day for every followed show.
 - The **API** is the only way the website reaches the data. The website never talks to the database directly.
+- **Login:** the website signs in with Google through Supabase Auth and sends the access token (a JWT) with every request. The API checks the token's signature with Supabase's public key and takes the user id from it. A request without a valid token gets `401`.
 - The **recommender** is made of pure functions (no database, no network), so it's easy to test. The API endpoint collects the data and passes it in.
 
 ## How the sync pipeline works
@@ -49,7 +59,7 @@ TMDB API  ->  sync pipeline  ->  PostgreSQL  ->  FastAPI  ->  React website
 
 ## How the recommender works
 
-It's content-based: it learns what kind of show I like from my own ratings. (Collaborative filtering would need ratings from many users.)
+It's content-based: it learns what kind of show a user likes from their own ratings. (Collaborative filtering would need ratings from many users.)
 
 1. **Taste profile:** for each genre and each creator, a weight shows how my ratings there compare to my overall average. I use shrinkage (`sum of deviations / (n + 2)`), so a genre I've rated only once counts less than one I've rated ten times.
 2. **Candidates:** TMDB's recommendations for my 5 top-rated shows, plus TMDB's discover results for pairs of my favorite genres. Shows I already rated and duplicates are removed, leaving up to 40 candidates.
@@ -57,6 +67,8 @@ It's content-based: it learns what kind of show I like from my own ratings. (Col
 4. **Result:** the top N shows, each with a reason.
 
 ## API
+
+Every endpoint except `/health` and `/cron/sync` needs a valid login token (`Authorization: Bearer <token>`) and works on the signed-in user's own data.
 
 | Method | Path | What it does |
 |---|---|---|
@@ -69,9 +81,10 @@ It's content-based: it learns what kind of show I like from my own ratings. (Col
 | DELETE | `/ratings/{show_id}` | Remove my rating |
 | GET | `/episodes/upcoming?days=14` | Upcoming episodes of my followed shows |
 | GET | `/recommendations?n=10` | Top N recommendations, each with a reason |
+| POST | `/cron/sync` | Re-sync every followed show; called daily by a Vercel Schedule, protected by a shared secret |
 | GET | `/health` | Health check |
 
-Errors use standard status codes: 404 (unknown show), 409 (already following), 422 (invalid input) and 502 (TMDB failed). Interactive docs are at `/docs` when the server is running.
+Errors use standard status codes: 401 (not signed in), 404 (unknown show), 409 (already following), 422 (invalid input) and 502 (TMDB failed). Interactive docs are at `/docs` when the server is running.
 
 ## Database
 
@@ -81,20 +94,32 @@ Errors use standard status codes: 404 (unknown show), 409 (already following), 4
 - Many-to-many relations (show ↔ genre, show ↔ creator) use linking tables.
 - `episodes` is unique on `(show_id, season_number, episode_number)`.
 - `ratings` has a `CHECK` that keeps every rating between 1 and 10.
+- Shows, episodes, genres and creators are **shared** by all users. Only `follows` and `ratings` belong to a user: their primary key is `(user_id, show_id)`.
+- Changes to the live database are done with migrations (`sql/migrations/`), and `sql/schema.sql` always shows the current shape.
+- **Row Level Security** is on for every table with no policies, so Supabase's public Data API can't read or write anything. Only my API, connecting as the tables' owner, can.
 
 ## Tests
 
-54 tests with pytest:
+64 tests with pytest:
 
 - **Model tests**: the Pydantic models accept and reject the right data.
-- **API tests**: every endpoint, including error cases, through FastAPI's TestClient.
+- **API tests**: every endpoint, including error cases, through FastAPI's TestClient. They also check the login (no token or a fake token gets `401`), that two users never see each other's data, and that the daily sync refuses calls without the secret.
 - **Recommender tests**: small hand-made profiles where the right answer is known. For example, a show I rated is never recommended, and a loved genre ranks above a disliked one.
 
-The tests never touch my real data or the real TMDB. They use a separate `tv_test` database that's wiped before each test, and a fake TMDB client with fixed answers.
+The tests never touch my real data or the real TMDB. They use a separate `tv_test` database that's wiped before each test, a fake TMDB client with fixed answers, and a fixed fake user instead of a real login.
+
+## Deployment
+
+- **Database:** PostgreSQL on Supabase (Frankfurt), reached through Supabase's connection pooler.
+- **API:** the FastAPI app runs on Vercel as a Python function in Frankfurt (`fra1`), next to the database. `app.py` at the project root exposes it, and `vercel.json` sets the region and the daily schedule.
+- **Website:** Vercel runs `npm run build` in `frontend/` and serves the static files. The API's address and Supabase's public key come from `frontend/.env.production`.
+- **Secrets** (`DATABASE_URL`, `TMDB_TOKEN`, `CRON_SECRET`) live only in Vercel's environment variables and my local `.env`, never in git.
+- **Daily sync:** a Vercel Schedule calls `POST /cron/sync` every day at 03:00 UTC.
+- Every `git push` to `main` redeploys both the API and the website.
 
 ## Running it locally
 
-Requirements: Python 3.10+, Docker, and a free [TMDB](https://www.themoviedb.org/settings/api) API read access token.
+Requirements: Python 3.12, Node.js, Docker, and a free [TMDB](https://www.themoviedb.org/settings/api) API read access token.
 
 ```bash
 # 1. Install the Python packages
@@ -104,16 +129,24 @@ pip install -r requirements.txt
 
 # 2. Create a .env file in the project root
 #    TMDB_TOKEN=<your TMDB read access token>
-#    DATABASE_URL=postgresql://tv:tv@localhost:5432/tv
+#    DATABASE_URL=postgresql://tv:tv@localhost:5432/tv          (or a Supabase connection string)
 #    TEST_DATABASE_URL=postgresql://tv:tv@localhost:5432/tv_test
+#    SUPABASE_URL=https://<project-ref>.supabase.co             (login tokens are checked against it)
 
 # 3. Start PostgreSQL and create the tables
 docker compose up -d db
-docker compose exec -T db psql -U tv -d tv < sql/schema.sql
+Get-Content sql/schema.sql | docker compose exec -T db psql -U tv -d tv
 
 # 4. Run the API, then open http://127.0.0.1:8000/docs
 uvicorn backend.app.main:app --reload
+
+# 5. Run the website (needs Node.js), then open http://localhost:5173
+cd frontend
+npm install
+npm run dev
 ```
+
+The website needs `frontend/.env.development` with `VITE_API_URL`, `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY`, and Google sign-in set up in a Supabase project.
 
 Sync shows from the command line:
 
@@ -127,23 +160,25 @@ Run the tests (create the test database once first):
 
 ```bash
 docker compose exec db psql -U tv -d tv -c "CREATE DATABASE tv_test;"
-docker compose exec -T db psql -U tv -d tv_test < sql/schema.sql
-pytest
+Get-Content sql/schema.sql | docker compose exec -T db psql -U tv -d tv_test
+python -m pytest
 ```
 
 ## Project structure
 
 ```
+app.py               entry point for Vercel (exposes backend/app/main.py)
+vercel.json          Vercel settings: region and the daily sync schedule
+requirements.txt     Python packages
 backend/
   db.py              get_conn(): the one way to connect to the database
   sync/              TMDB client, Pydantic models, upserts, sync command line
-  app/               FastAPI app (main.py) and response models (schemas.py)
+  app/               FastAPI app (main.py), login check (auth.py), response models (schemas.py)
   recommender/       taste profile, candidates, scoring, recommend()
-frontend/            React app (Vite), in progress
-sql/                 schema, example queries, fake data for testing
+frontend/            React app (Vite): pages, login, posters, privacy page
+sql/                 schema, migrations, example queries, fake data for testing
 tests/               model, API and recommender tests
-scripts/             helper scripts (end-to-end flow check, rating my shows)
-docker-compose.yml   PostgreSQL 16 container
+docker-compose.yml   PostgreSQL 16 container for local development and tests
 ```
 
 ## Roadmap
@@ -153,9 +188,9 @@ docker-compose.yml   PostgreSQL 16 container
 - [x] Sync pipeline from TMDB
 - [x] REST API with FastAPI, plus model and API tests
 - [x] Recommender, plus unit tests
-- [ ] React frontend: watchlist, upcoming episodes, show page, recommendations
+- [x] React frontend: watchlist, upcoming episodes, show page, recommendations
+- [x] Accounts and deployment: Google sign-in, per-user data, Supabase + Vercel, daily sync
 - [ ] Quality: GitHub Actions CI, measuring an index on `episodes.air_date` with `EXPLAIN ANALYZE`, offline evaluation of the recommender against a popularity-only baseline
-- [ ] Deployment on AWS
 
 ## Credits
 
