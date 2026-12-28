@@ -64,3 +64,17 @@ CREATE TABLE raw_tmdb (
     fetched_at       TIMESTAMPTZ NOT NULL DEFAULT now(), 
     PRIMARY KEY (endpoint, tmdb_id)
 );
+
+
+-- Row Level Security: on for every table, with no policies.
+-- On Supabase this blocks the public Data API from reading or writing any row.
+-- My API connects as the tables' owner, which skips RLS, so it keeps working.
+ALTER TABLE shows         ENABLE ROW LEVEL SECURITY;
+ALTER TABLE genres        ENABLE ROW LEVEL SECURITY;
+ALTER TABLE show_genres   ENABLE ROW LEVEL SECURITY;
+ALTER TABLE creators      ENABLE ROW LEVEL SECURITY;
+ALTER TABLE show_creators ENABLE ROW LEVEL SECURITY;
+ALTER TABLE episodes      ENABLE ROW LEVEL SECURITY;
+ALTER TABLE follows       ENABLE ROW LEVEL SECURITY;
+ALTER TABLE ratings       ENABLE ROW LEVEL SECURITY;
+ALTER TABLE raw_tmdb      ENABLE ROW LEVEL SECURITY;
