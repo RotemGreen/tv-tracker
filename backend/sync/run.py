@@ -56,7 +56,7 @@ def main():
         sync_show(client, conn, args.show)
         print(f"Synced show {args.show}")
     if args.followed:
-        ids = conn.execute("select show_id from follows").fetchall()
+        ids = conn.execute("SELECT DISTINCT show_id FROM follows").fetchall()  # each show once, whoever follows it
         for (show_id,) in ids:
             sync_show(client, conn, show_id)
             print(f"Synced show {show_id}")

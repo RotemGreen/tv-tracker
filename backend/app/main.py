@@ -55,10 +55,11 @@ def upcoming_episodes(days: int = Query(14, ge=1, le=365), conn=Depends(get_db),
         FROM episodes e
         JOIN follows f ON f.show_id = e.show_id
         JOIN shows s ON s.id = e.show_id
-        WHERE e.air_date BETWEEN current_date AND current_date + %s::int
+        WHERE f.user_id = %s
+          AND e.air_date BETWEEN current_date AND current_date + %s::int
         ORDER BY e.air_date, s.name, e.season_number, e.episode_number;
         """,
-        (days,),
+        (user_id, days),
     ).fetchall()
 
     result = []
@@ -98,7 +99,7 @@ def follow_show(follow_in: FollowIn, conn=Depends(get_db), tmdb=Depends(get_tmdb
 
     # Check if the show is already followed
     existing = conn.execute(
-        "SELECT 1 FROM follows WHERE show_id = %s", (show_id,)
+        "SELECT 1 FROM follows WHERE user_id = %s AND show_id = %s", (user_id, show_id)
     ).fetchone()
     if existing:
         raise HTTPException(status_code=409, detail="Show is already followed")
@@ -115,7 +116,7 @@ def follow_show(follow_in: FollowIn, conn=Depends(get_db), tmdb=Depends(get_tmdb
 
     # Insert the follow record
     conn.execute(
-        "INSERT INTO follows (show_id) VALUES (%s)", (show_id,)
+        "INSERT INTO follows (user_id, show_id) VALUES (%s, %s)", (user_id, show_id)
     )
     conn.commit()
 
@@ -134,9 +135,11 @@ def get_follows(conn=Depends(get_db), user_id: str = Depends(get_current_user)):
         JOIN shows s ON s.id = f.show_id
         LEFT JOIN show_genres sg ON sg.show_id = s.id
         LEFT JOIN genres g ON g.id = sg.genre_id
+        WHERE f.user_id = %s
         GROUP BY s.id
         ORDER BY s.name;
-        """
+        """,
+        (user_id,),
     ).fetchall()
 
     result = []
@@ -227,12 +230,12 @@ def get_show(show_id: int, conn=Depends(get_db), user_id: str = Depends(get_curr
 
     # 4. follow? + rating if followed
     follow_row = conn.execute(
-        "SELECT 1 FROM follows WHERE show_id = %s;", (show_id,)
+        "SELECT 1 FROM follows WHERE user_id = %s AND show_id = %s;", (user_id, show_id)
     ).fetchone()
     is_followed = follow_row is not None
 
     rating_row = conn.execute(
-        "SELECT rating::float FROM ratings WHERE show_id = %s;", (show_id,)
+        "SELECT rating::float FROM ratings WHERE user_id = %s AND show_id = %s;", (user_id, show_id)
     ).fetchone()
     if rating_row is None:
         my_rating = None
@@ -298,13 +301,13 @@ def rate_show(show_id: int, rating_in: RatingIn, conn=Depends(get_db), tmdb=Depe
     # insert the rating, or replace the old one
     conn.execute(
         """
-        INSERT INTO ratings (show_id, rating, rated_at)
-        VALUES (%s, %s, now())
-        ON CONFLICT (show_id) DO UPDATE SET
+        INSERT INTO ratings (user_id, show_id, rating, rated_at)
+        VALUES (%s, %s, %s, now())
+        ON CONFLICT (user_id, show_id) DO UPDATE SET
             rating = EXCLUDED.rating,
             rated_at = EXCLUDED.rated_at;
         """,
-        (show_id, rating_in.rating),
+        (user_id, show_id, rating_in.rating),
     )
     conn.commit()
     return {"show_id": show_id, "rating": rating_in.rating}
@@ -314,7 +317,7 @@ def rate_show(show_id: int, rating_in: RatingIn, conn=Depends(get_db), tmdb=Depe
 @app.delete("/follows/{show_id}", status_code=204)
 def unfollow_show(show_id: int, conn=Depends(get_db), user_id: str = Depends(get_current_user)):
     # the rating is kept on purpose, so the recommender still learns from it
-    cursor = conn.execute("DELETE FROM follows WHERE show_id = %s;", (show_id,))
+    cursor = conn.execute("DELETE FROM follows WHERE user_id = %s AND show_id = %s;", (user_id, show_id))
     if cursor.rowcount == 0:
         raise HTTPException(status_code=404, detail="You don't follow this show")
     conn.commit()
@@ -323,7 +326,7 @@ def unfollow_show(show_id: int, conn=Depends(get_db), user_id: str = Depends(get
 # DELETE /ratings/{show_id}
 @app.delete("/ratings/{show_id}", status_code=204)
 def delete_rating(show_id: int, conn=Depends(get_db), user_id: str = Depends(get_current_user)):
-    cursor = conn.execute("DELETE FROM ratings WHERE show_id = %s;", (show_id,))
+    cursor = conn.execute("DELETE FROM ratings WHERE user_id = %s AND show_id = %s;", (user_id, show_id))
     if cursor.rowcount == 0:
         raise HTTPException(status_code=404, detail="No rating for this show")
     conn.commit()
@@ -332,7 +335,7 @@ def delete_rating(show_id: int, conn=Depends(get_db), user_id: str = Depends(get
 @app.get("/recommendations", response_model=list[RecommendationOut])
 def get_recommendations(n: int = Query(10, ge=1, le=40), conn=Depends(get_db), tmdb=Depends(get_tmdb), user_id: str = Depends(get_current_user)):
     try:
-        return recommend(conn, tmdb, n)
+        return recommend(conn, tmdb, user_id, n)
     except (httpx.HTTPStatusError, RuntimeError):
         raise HTTPException(status_code=502, detail="TMDB is not available right now")
 

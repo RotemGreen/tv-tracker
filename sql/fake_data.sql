@@ -21,10 +21,10 @@ VALUES (1, 1, 1, 1, 'Test episode 1', current_date - 60, 60, 8.5),
        (4, 2, 1, 1, 'Test episode 4', current_date - 70, 30, 3.0),
        (5, 3, 1, 1, 'Test episode 5', current_date - 40, 45, 7.0);
 
-INSERT INTO follows (show_id)
-VALUES (1);
+INSERT INTO follows (user_id, show_id)
+VALUES ('00000000-0000-0000-0000-000000000001', 1);
 
-INSERT INTO ratings (show_id, rating)
-VALUES (1, 9),
-       (2, 8),
-       (3, 4);
+INSERT INTO ratings (user_id, show_id, rating)
+VALUES ('00000000-0000-0000-0000-000000000001', 1, 9),
+       ('00000000-0000-0000-0000-000000000001', 2, 8),
+       ('00000000-0000-0000-0000-000000000001', 3, 4);

@@ -1,4 +1,4 @@
-def load_rated_shows(conn):
+def load_rated_shows(conn, user_id):
     rows = conn.execute(
         """
         SELECT s.id, s.name, r.rating::float,
@@ -6,8 +6,10 @@ def load_rated_shows(conn):
                ARRAY(SELECT creator_id FROM show_creators WHERE show_id = s.id) as creators
         FROM ratings r
         JOIN shows s ON s.id = r.show_id
+        WHERE r.user_id = %s
         ORDER BY r.rating DESC;
-        """
+        """,
+        (user_id,),
     ).fetchall()
 
     row_dicts = []

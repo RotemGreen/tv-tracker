@@ -45,16 +45,18 @@ CREATE TABLE episodes (
 );
 
 CREATE TABLE follows (
+    user_id          UUID NOT NULL, -- who follows: the Supabase user id ("sub" in the login token). No foreign key: auth.users exists only on Supabase
     show_id          BIGINT REFERENCES shows(id) ON DELETE CASCADE, -- showid must exist in shows table, if show is deleted, delete the row in this table as well
-    followed_at      TIMESTAMPTZ NOT NULL DEFAULT now(), 
-    PRIMARY KEY (show_id) -- unique constraint to prevent duplicate follows for the same show
+    followed_at      TIMESTAMPTZ NOT NULL DEFAULT now(),
+    PRIMARY KEY (user_id, show_id) -- each user follows a show at most once; many users can follow the same show
 );
 
 CREATE TABLE ratings (
+    user_id          UUID NOT NULL, -- who rated (same as in follows)
     show_id          BIGINT REFERENCES shows(id) ON DELETE CASCADE, -- showid must exist in shows table, if show is deleted, delete the row in this table as well
     rating           NUMERIC(3,1) NOT NULL CHECK (rating >= 1 AND rating <= 10), -- rating must be between 1 and 10, one decimal allowed (e.g. 9.5)
-    rated_at         TIMESTAMPTZ NOT NULL DEFAULT now(), 
-    PRIMARY KEY (show_id)
+    rated_at         TIMESTAMPTZ NOT NULL DEFAULT now(),
+    PRIMARY KEY (user_id, show_id) -- one rating per user per show
 );
 
 CREATE TABLE raw_tmdb (

@@ -1,4 +1,4 @@
-"""My recommender's main function: loads my ratings, builds my taste profile,
+"""My recommender's main function: loads the signed-in user's ratings, builds their taste profile,
 gets candidates from TMDB, scores them and returns the top n with a reason."""
 
 from backend.recommender.data import load_rated_shows, load_genre_names
@@ -15,8 +15,8 @@ def explain(because, genre_names):
         names.append(genre_names.get(g, "Unknown"))
     return "because you like " + " and ".join(names)
 
-def recommend(conn, tmdb, n=10):
-    rated = load_rated_shows(conn)
+def recommend(conn, tmdb, user_id, n=10):
+    rated = load_rated_shows(conn, user_id)
     
     if len(rated) < MIN_RATINGS:
         return []

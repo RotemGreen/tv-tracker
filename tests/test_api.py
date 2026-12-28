@@ -255,3 +255,41 @@ def test_health_needs_no_login(client):
     app.dependency_overrides.pop(get_current_user)
     response = client.get("/health")
     assert response.status_code == 200
+
+
+# ---------- Two users: each one sees only their own data ----------
+
+OTHER_USER_ID = "00000000-0000-0000-0000-000000000002"
+
+
+def switch_to_other_user():
+    """From here on in this test, requests come from a second user."""
+    app.dependency_overrides[get_current_user] = lambda: OTHER_USER_ID
+
+
+def test_users_have_separate_watchlists(client):
+    follow_severance(client)  # the test user follows Severance
+    switch_to_other_user()
+    assert client.get("/follows").json() == []
+    assert client.get(f"/shows/{SEVERANCE}").json()["is_followed"] is False
+
+
+def test_two_users_can_follow_the_same_show(client):
+    follow_severance(client)
+    switch_to_other_user()
+    response = client.post("/follows", json={"show_id": SEVERANCE})
+    assert response.status_code == 201
+
+
+def test_users_have_separate_ratings(client):
+    follow_severance(client)
+    client.put(f"/ratings/{SEVERANCE}", json={"rating": 9})
+    switch_to_other_user()
+    assert client.get(f"/shows/{SEVERANCE}").json()["my_rating"] is None
+
+
+def test_unfollow_does_not_touch_other_users(client):
+    follow_severance(client)
+    switch_to_other_user()
+    response = client.delete(f"/follows/{SEVERANCE}")  # the other user never followed it
+    assert response.status_code == 404
