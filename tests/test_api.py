@@ -12,6 +12,7 @@ season 0 (specials, must be skipped) + season 1 with 2 episodes, one airing in 3
 from datetime import date, timedelta
 
 from backend.app.main import app, get_tmdb
+from backend.app.auth import get_current_user
 
 SEVERANCE = 95396
 
@@ -234,3 +235,23 @@ def test_remove_missing_rating_returns_404(client):
     follow_severance(client)
     response = client.delete(f"/ratings/{SEVERANCE}")
     assert response.status_code == 404
+
+
+# ---------- Login check (the real get_current_user, no network needed) ----------
+
+def test_request_without_login_is_refused(client):
+    app.dependency_overrides.pop(get_current_user)  # turn the real login check back on
+    response = client.get("/follows")
+    assert response.status_code == 401
+
+
+def test_request_with_fake_token_is_refused(client):
+    app.dependency_overrides.pop(get_current_user)
+    response = client.get("/follows", headers={"Authorization": "Bearer not-a-real-token"})
+    assert response.status_code == 401
+
+
+def test_health_needs_no_login(client):
+    app.dependency_overrides.pop(get_current_user)
+    response = client.get("/health")
+    assert response.status_code == 200

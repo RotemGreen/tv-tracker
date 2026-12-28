@@ -18,6 +18,7 @@ from backend.app.schemas import (
 from backend.sync.tmdb_client import TMDBClient
 from backend.sync.run import sync_show
 from backend.recommender.recommend import recommend
+from backend.app.auth import get_current_user
 
 load_dotenv()
 app = FastAPI(title="TV Tracker")
@@ -31,7 +32,7 @@ app.add_middleware(
     CORSMiddleware,
     allow_origins=FRONTEND_ORIGINS,
     allow_methods=["GET", "POST", "PUT", "DELETE"], # all the methods my API uses
-    allow_headers=["Content-Type"], # needed for JSON bodies (follow, rate)
+    allow_headers=["Content-Type", "Authorization"], # JSON bodies, and my login token on every request
 )
 tmdb_client = TMDBClient(os.environ["TMDB_TOKEN"])  # one client for the whole app
 
@@ -47,7 +48,7 @@ def get_db():
 
 # GET /episodes/upcoming in the next (days) days
 @app.get("/episodes/upcoming", response_model=list[UpcomingEpisodeOut])
-def upcoming_episodes(days: int = Query(14, ge=1, le=365), conn=Depends(get_db)):
+def upcoming_episodes(days: int = Query(14, ge=1, le=365), conn=Depends(get_db), user_id: str = Depends(get_current_user)):
     rows = conn.execute(
         """
         SELECT s.id, s.name, e.season_number, e.episode_number, e.name, e.air_date
@@ -74,7 +75,7 @@ def upcoming_episodes(days: int = Query(14, ge=1, le=365), conn=Depends(get_db))
 
 # GET /search
 @app.get("/search", response_model=list[SearchResultOut])
-def search_shows(query: str = Query(min_length=1), tmdb=Depends(get_tmdb)):
+def search_shows(query: str = Query(min_length=1), tmdb=Depends(get_tmdb), user_id: str = Depends(get_current_user)):
     try:
         data = tmdb.get("/3/search/tv", params={"query": query})
     except (httpx.HTTPStatusError, RuntimeError):
@@ -92,7 +93,7 @@ def search_shows(query: str = Query(min_length=1), tmdb=Depends(get_tmdb)):
 
 # POST /follows
 @app.post("/follows", status_code=201, response_model=FollowOut)
-def follow_show(follow_in: FollowIn, conn=Depends(get_db), tmdb=Depends(get_tmdb)):
+def follow_show(follow_in: FollowIn, conn=Depends(get_db), tmdb=Depends(get_tmdb), user_id: str = Depends(get_current_user)):
     show_id = follow_in.show_id
 
     # Check if the show is already followed
@@ -123,7 +124,7 @@ def follow_show(follow_in: FollowIn, conn=Depends(get_db), tmdb=Depends(get_tmdb
 
 # GET /follows
 @app.get("/follows", response_model=list[WatchlistShowOut])
-def get_follows(conn=Depends(get_db)):
+def get_follows(conn=Depends(get_db), user_id: str = Depends(get_current_user)):
     # Query 1: one row per followed show, with its genres
     rows = conn.execute(
         """
@@ -180,7 +181,7 @@ def get_follows(conn=Depends(get_db)):
 
 # GET /shows/{show_id}
 @app.get("/shows/{show_id}", response_model=ShowDetailsOut)
-def get_show(show_id: int, conn=Depends(get_db)):
+def get_show(show_id: int, conn=Depends(get_db), user_id: str = Depends(get_current_user)):
     # 1. the show itself
     row = conn.execute(
         """
@@ -280,7 +281,7 @@ def get_show(show_id: int, conn=Depends(get_db)):
 
 # PUT /ratings/{show_id}
 @app.put("/ratings/{show_id}", response_model=RatingOut)
-def rate_show(show_id: int, rating_in: RatingIn, conn=Depends(get_db), tmdb=Depends(get_tmdb)):
+def rate_show(show_id: int, rating_in: RatingIn, conn=Depends(get_db), tmdb=Depends(get_tmdb), user_id: str = Depends(get_current_user)):
     # I don't need to follow a show to rate it (Level 4 decision).
     # If the show isn't in my DB yet, I copy it from TMDB first (same as follow).
     show_row = conn.execute("SELECT 1 FROM shows WHERE id = %s;", (show_id,)).fetchone()
@@ -311,7 +312,7 @@ def rate_show(show_id: int, rating_in: RatingIn, conn=Depends(get_db), tmdb=Depe
 
 # DELETE /follows/{show_id}
 @app.delete("/follows/{show_id}", status_code=204)
-def unfollow_show(show_id: int, conn=Depends(get_db)):
+def unfollow_show(show_id: int, conn=Depends(get_db), user_id: str = Depends(get_current_user)):
     # the rating is kept on purpose, so the recommender still learns from it
     cursor = conn.execute("DELETE FROM follows WHERE show_id = %s;", (show_id,))
     if cursor.rowcount == 0:
@@ -321,7 +322,7 @@ def unfollow_show(show_id: int, conn=Depends(get_db)):
 
 # DELETE /ratings/{show_id}
 @app.delete("/ratings/{show_id}", status_code=204)
-def delete_rating(show_id: int, conn=Depends(get_db)):
+def delete_rating(show_id: int, conn=Depends(get_db), user_id: str = Depends(get_current_user)):
     cursor = conn.execute("DELETE FROM ratings WHERE show_id = %s;", (show_id,))
     if cursor.rowcount == 0:
         raise HTTPException(status_code=404, detail="No rating for this show")
@@ -329,7 +330,7 @@ def delete_rating(show_id: int, conn=Depends(get_db)):
 
 # GET /recommendations
 @app.get("/recommendations", response_model=list[RecommendationOut])
-def get_recommendations(n: int = Query(10, ge=1, le=40), conn=Depends(get_db), tmdb=Depends(get_tmdb)):
+def get_recommendations(n: int = Query(10, ge=1, le=40), conn=Depends(get_db), tmdb=Depends(get_tmdb), user_id: str = Depends(get_current_user)):
     try:
         return recommend(conn, tmdb, n)
     except (httpx.HTTPStatusError, RuntimeError):

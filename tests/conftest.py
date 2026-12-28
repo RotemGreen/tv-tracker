@@ -3,6 +3,7 @@ pytest loads this file automatically, so every test file can use the "client" fi
 API tests never touch the real DB or the real TMDB:
 - get_db is replaced by get_test_db: the separate tv_test database, wiped before each test
 - get_tmdb is replaced by FakeTMDB: fixed answers, no network, no token needed
+- get_current_user is replaced by a fixed test user: no real login, no network
 """
 import os
 from datetime import date, timedelta
@@ -12,11 +13,12 @@ import psycopg
 import pytest
 from dotenv import load_dotenv
 from fastapi.testclient import TestClient
-
 from backend.app.main import app, get_db, get_tmdb
+from backend.app.auth import get_current_user
 
 load_dotenv()
 TEST_DATABASE_URL = os.environ["TEST_DATABASE_URL"]
+TEST_USER_ID = "00000000-0000-0000-0000-000000000001"  # a fixed fake user for every API test
 
 
 class FakeTMDB:
@@ -81,9 +83,10 @@ def client():
     conn.commit()
     conn.close()
 
-    # 2. swap the real DB and the real TMDB for the test ones
+    # 2. swap the real DB, the real TMDB and the real login check for the test ones
     app.dependency_overrides[get_db] = get_test_db
     app.dependency_overrides[get_tmdb] = get_fake_tmdb
+    app.dependency_overrides[get_current_user] = lambda: TEST_USER_ID  # skip the real login check
 
     # 3. the test runs here
     yield TestClient(app)
