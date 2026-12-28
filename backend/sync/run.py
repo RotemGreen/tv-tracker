@@ -3,6 +3,7 @@ sync_show(): one commit per show, atomic - a show is saved completely or not at 
 skips season 0 (specials). The API's POST /follows also calls sync_show().
 """
 import time
+import httpx
 from backend.db import get_conn
 from backend.sync.models import ShowIn, EpisodeIn
 from backend.sync.loader import (
@@ -36,6 +37,23 @@ def sync_show(client, conn, show_id: int) -> None:
     
     conn.commit()
 
+def sync_all_followed(client, conn):
+    """Re-sync every show that anyone follows (each show once), e.g. once a day.
+    One show failing doesn't stop the others: its half-done changes are rolled back and it's reported.
+    Returns (how many shows synced, list of show ids that failed)."""
+    ids = conn.execute("SELECT DISTINCT show_id FROM follows").fetchall()  # each show once, whoever follows it
+    synced = 0
+    failed = []
+    for (show_id,) in ids:
+        try:
+            sync_show(client, conn, show_id)
+            synced += 1
+        except (httpx.HTTPStatusError, RuntimeError):
+            conn.rollback()  # undo this show's half-written changes, then go on with the next one
+            failed.append(show_id)
+        time.sleep(0.1)  # avoid hitting TMDB's rate limit
+    return synced, failed
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--show", type=int)
@@ -56,11 +74,8 @@ def main():
         sync_show(client, conn, args.show)
         print(f"Synced show {args.show}")
     if args.followed:
-        ids = conn.execute("SELECT DISTINCT show_id FROM follows").fetchall()  # each show once, whoever follows it
-        for (show_id,) in ids:
-            sync_show(client, conn, show_id)
-            print(f"Synced show {show_id}")
-            time.sleep(0.1)  # avoid hitting the rate limit
+        synced, failed = sync_all_followed(client, conn)
+        print(f"Synced {synced} shows. Failed: {failed}")
             
 if __name__ == "__main__":
     main()

@@ -13,6 +13,7 @@ from datetime import date, timedelta
 
 from backend.app.main import app, get_tmdb
 from backend.app.auth import get_current_user
+from backend.app import main
 
 SEVERANCE = 95396
 
@@ -293,3 +294,25 @@ def test_unfollow_does_not_touch_other_users(client):
     switch_to_other_user()
     response = client.delete(f"/follows/{SEVERANCE}")  # the other user never followed it
     assert response.status_code == 404
+
+
+# ---------- Daily sync (/cron/sync), protected by CRON_SECRET ----------
+
+def test_cron_sync_refuses_without_secret(client, monkeypatch):
+    monkeypatch.setattr(main, "CRON_SECRET", "test-secret")  # pretend the secret is set, only in this test
+    response = client.post("/cron/sync")
+    assert response.status_code == 401
+
+
+def test_cron_sync_refuses_wrong_secret(client, monkeypatch):
+    monkeypatch.setattr(main, "CRON_SECRET", "test-secret")
+    response = client.post("/cron/sync", headers={"Authorization": "Bearer wrong"})
+    assert response.status_code == 401
+
+
+def test_cron_sync_syncs_followed_shows(client, monkeypatch):
+    monkeypatch.setattr(main, "CRON_SECRET", "test-secret")
+    follow_severance(client)
+    response = client.post("/cron/sync", headers={"Authorization": "Bearer test-secret"})
+    assert response.status_code == 200
+    assert response.json() == {"synced": 1, "failed": []}

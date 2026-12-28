@@ -6,17 +6,18 @@ first); unfollowing keeps the rating.
 """
 from fastapi.middleware.cors import CORSMiddleware
 import os
+import secrets
 import httpx
 from dotenv import load_dotenv
 
-from fastapi import FastAPI, Depends, HTTPException, Query
+from fastapi import FastAPI, Depends, HTTPException, Query, Header
 from backend.db import get_conn
 from backend.app.schemas import (
     RecommendationOut, SearchResultOut, UpcomingEpisodeOut, FollowIn, FollowOut, WatchlistShowOut,
     ShowDetailsOut, RatingIn, RatingOut,
 )
 from backend.sync.tmdb_client import TMDBClient
-from backend.sync.run import sync_show
+from backend.sync.run import sync_show, sync_all_followed
 from backend.recommender.recommend import recommend
 from backend.app.auth import get_current_user
 
@@ -33,6 +34,7 @@ app.add_middleware(
     allow_headers=["Content-Type", "Authorization"], # JSON bodies, and my login token on every request
 )
 tmdb_client = TMDBClient(os.environ["TMDB_TOKEN"])  # one client for the whole app
+CRON_SECRET = os.environ.get("CRON_SECRET")  # set on Vercel; not set locally, so /cron/sync refuses everyone there
 
 def get_tmdb():
     return tmdb_client
@@ -336,6 +338,18 @@ def get_recommendations(n: int = Query(10, ge=1, le=40), conn=Depends(get_db), t
         return recommend(conn, tmdb, user_id, n)
     except (httpx.HTTPStatusError, RuntimeError):
         raise HTTPException(status_code=502, detail="TMDB is not available right now")
+
+
+# POST /cron/sync: called once a day by a Vercel Schedule (see vercel.json), never by users.
+# Re-syncs every followed show from TMDB, so new episodes and changed air dates show up.
+# Protected by CRON_SECRET instead of a user login: Vercel sends "Authorization: Bearer <CRON_SECRET>".
+@app.post("/cron/sync")
+def cron_sync(authorization: str | None = Header(default=None), conn=Depends(get_db), tmdb=Depends(get_tmdb)):
+    expected = f"Bearer {CRON_SECRET}"
+    if CRON_SECRET is None or authorization is None or not secrets.compare_digest(authorization, expected):
+        raise HTTPException(status_code=401, detail="Not allowed")
+    synced, failed = sync_all_followed(tmdb, conn)
+    return {"synced": synced, "failed": failed}
 
 
 @app.get("/health")
