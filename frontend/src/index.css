@@ -189,6 +189,25 @@ summary { cursor: pointer; font-weight: 600; color: var(--accent-dark); }
 ul { padding-left: 20px; }
 li { margin: 4px 0; }
 
+
+/* ---------- Signed-in user bar and login page ---------- */
+.user-bar {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 12px;
+  font-size: 14px;
+  color: var(--muted);
+  margin-bottom: 8px;
+}
+.login {
+  text-align: center;
+}
+.login p {
+  max-width: 460px;
+  margin: 16px auto;
+}
+
 /* ---------- Footer: the TMDB credit, small and gray ---------- */
 .site-footer {
   margin-top: 48px;
