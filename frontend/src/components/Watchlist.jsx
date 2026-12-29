@@ -21,7 +21,7 @@ function Watchlist({ shows, loading, onUnfollow, onOpenShow }) {
             <th>Name</th>
             <th>Genres</th>
             <th className="no-wrap">First aired</th>
-            <th>Next episode</th>
+            <th className="no-wrap">Next episode</th>
             <th></th>
           </tr>
         </thead>
@@ -36,7 +36,7 @@ function Watchlist({ shows, loading, onUnfollow, onOpenShow }) {
               </td>
               <td>{show.genres.join(", ")}</td>
               <td className="no-wrap">{show.first_air_date ?? "?"}</td>
-              <td>
+              <td className="no-wrap">
                 {show.next_episode
                   ? `S${show.next_episode.season_number}E${show.next_episode.episode_number} · ${show.next_episode.air_date}`
                   : "Nothing announced"}
