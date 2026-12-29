@@ -153,6 +153,9 @@ th {
 tr:last-child td { border-bottom: none; }
 tbody tr:hover { background: var(--bg); }
 
+/* Cells that must stay on one line, like the "First aired" date */
+.no-wrap { white-space: nowrap; }
+
 /* ---------- Search results ---------- */
 .result {
   display: flex;

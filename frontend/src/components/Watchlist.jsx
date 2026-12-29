@@ -20,7 +20,7 @@ function Watchlist({ shows, loading, onUnfollow, onOpenShow }) {
             <th></th>
             <th>Name</th>
             <th>Genres</th>
-            <th>First aired</th>
+            <th className="no-wrap">First aired</th>
             <th>Next episode</th>
             <th></th>
           </tr>
@@ -35,7 +35,7 @@ function Watchlist({ shows, loading, onUnfollow, onOpenShow }) {
                 <button className="link" onClick={() => onOpenShow(show.id)}>{show.name}</button>
               </td>
               <td>{show.genres.join(", ")}</td>
-              <td>{show.first_air_date ?? "?"}</td>
+              <td className="no-wrap">{show.first_air_date ?? "?"}</td>
               <td>
                 {show.next_episode
                   ? `S${show.next_episode.season_number}E${show.next_episode.episode_number} · ${show.next_episode.air_date}`
