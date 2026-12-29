@@ -1,5 +1,7 @@
 # Watch-Next TV Tracker
 
+[![Tests](https://github.com/RotemGreen/tv-tracker/actions/workflows/tests.yml/badge.svg)](https://github.com/RotemGreen/tv-tracker/actions/workflows/tests.yml)
+
 A web app that tracks new episodes of the TV shows you follow, lets you rate shows, and suggests new shows using my own recommendation logic based on those ratings.
 
 **Live:** [tv-tracker-rotem.vercel.app](https://tv-tracker-rotem.vercel.app) (sign in with any Google account; every account gets its own watchlist).
@@ -100,7 +102,7 @@ Errors use standard status codes: 401 (not signed in), 404 (unknown show), 409 (
 
 ## Tests
 
-64 tests with pytest:
+64 tests with pytest. GitHub Actions runs all of them on every push, on a fresh Linux machine with its own Postgres (`.github/workflows/tests.yml`):
 
 - **Model tests**: the Pydantic models accept and reject the right data.
 - **API tests**: every endpoint, including error cases, through FastAPI's TestClient. They also check the login (no token or a fake token gets `401`), that two users never see each other's data, and that the daily sync refuses calls without the secret.
