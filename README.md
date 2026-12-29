@@ -1,4 +1,4 @@
-# Watch-Next TV Tracker
+# TV Tracker
 
 [![Tests](https://github.com/RotemGreen/tv-tracker/actions/workflows/tests.yml/badge.svg)](https://github.com/RotemGreen/tv-tracker/actions/workflows/tests.yml)
 
