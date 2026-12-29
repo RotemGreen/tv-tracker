@@ -99,6 +99,7 @@ Errors use standard status codes: 401 (not signed in), 404 (unknown show), 409 (
 - Shows, episodes, genres and creators are **shared** by all users. Only `follows` and `ratings` belong to a user: their primary key is `(user_id, show_id)`.
 - Changes to the live database are done with migrations (`sql/migrations/`), and `sql/schema.sql` always shows the current shape.
 - **Row Level Security** is on for every table with no policies, so Supabase's public Data API can't read or write anything. Only my API, connecting as the tables' owner, can.
+- **Index on `episodes.air_date`:** on a benchmark of 500,000 fake episodes (`sql/bench_data.sql`), the upcoming-episodes query took about **14 ms** without the index (a full table scan) and about **3 ms** with it (an index scan), measured with `EXPLAIN ANALYZE`.
 
 ## Tests
 
