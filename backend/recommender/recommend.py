@@ -15,18 +15,23 @@ def explain(because, genre_names):
         names.append(genre_names.get(g, "Unknown"))
     return "because you like " + " and ".join(names)
 
-def recommend(conn, tmdb, user_id, n=10):
-    rated = load_rated_shows(conn, user_id)
-    
-    if len(rated) < MIN_RATINGS:
-        return []
-    
+def rank_candidates(tmdb, rated, n=10):
+    """My recommender's core: profile -> candidates -> scores -> top n.
+    It takes the rated list itself, so my evaluation can give it only part of my ratings."""
     profile = build_profile(rated)
     cands = get_candidates(tmdb, rated, profile)
     for c in cands:
         c["score"] = score(c, profile)
     cands.sort(key=lambda c: c["score"], reverse=True)
-    cands = cands[:n]
+    return cands[:n]
+
+def recommend(conn, tmdb, user_id, n=10):
+    rated = load_rated_shows(conn, user_id)
+
+    if len(rated) < MIN_RATINGS:
+        return []
+
+    cands = rank_candidates(tmdb, rated, n)
 
     genre_names = load_genre_names(conn)
     for c in cands:
