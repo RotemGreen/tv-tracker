@@ -6,6 +6,7 @@ from backend.recommender.profile import build_profile
 from backend.recommender.score import score, LIKED_CREATOR_BONUS
 from backend.recommender.candidates import get_candidates
 from backend.recommender.recommend import explain
+from backend.recommender.evaluate import split_ratings
 
 # My two hand-made rated shows (average 7: A is +2, B is -2)
 RATED = [
@@ -75,3 +76,30 @@ def test_candidates_skip_rated_and_duplicates():
     ids = [c["id"] for c in result]
     assert 2 not in ids  # I already rated show 2
     assert ids.count(100) == 1  # show 100 came from two sources, kept once
+
+# ---------- split_ratings: hiding part of my ratings for the offline evaluation ----------
+
+def make_rated(n):
+    """n fake rated shows, already sorted by rating (highest first)."""
+    return [{"id": i, "name": f"Show {i}", "my_rating": 10 - i * 0.1} for i in range(n)]
+
+def test_split_hides_about_30_percent():
+    visible, hidden = split_ratings(make_rated(20))
+    assert len(hidden) == 6
+    assert len(visible) == 14
+
+def test_split_has_no_overlap_and_loses_nothing():
+    rated = make_rated(20)
+    visible, hidden = split_ratings(rated)
+    visible_ids = {s["id"] for s in visible}
+    hidden_ids = {s["id"] for s in hidden}
+    assert visible_ids & hidden_ids == set()  # no show is both hidden and visible
+    assert visible_ids | hidden_ids == {s["id"] for s in rated}  # no show got lost
+
+def test_split_is_the_same_every_run():
+    assert split_ratings(make_rated(20)) == split_ratings(make_rated(20))  # fixed seed
+
+def test_visible_keeps_rating_order():
+    visible, _ = split_ratings(make_rated(20))
+    ratings = [s["my_rating"] for s in visible]
+    assert ratings == sorted(ratings, reverse=True)  # get_candidates needs my top shows first
