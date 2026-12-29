@@ -44,6 +44,10 @@ CREATE TABLE episodes (
     UNIQUE (show_id, season_number, episode_number) -- unique constraint to prevent duplicate episodes for the same show and season/episode number
 );
 
+-- Index for "episodes airing between two dates" (GET /episodes/upcoming).
+-- Measured in Level 7 on 500,000 fake episodes (sql/bench_data.sql): see the README.
+CREATE INDEX episodes_air_date_idx ON episodes (air_date);
+
 CREATE TABLE follows (
     user_id          UUID NOT NULL, -- who follows: the Supabase user id ("sub" in the login token). No foreign key: auth.users exists only on Supabase
     show_id          BIGINT REFERENCES shows(id) ON DELETE CASCADE, -- showid must exist in shows table, if show is deleted, delete the row in this table as well
