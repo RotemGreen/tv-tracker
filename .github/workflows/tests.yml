@@ -1,0 +1,56 @@
+# CI: on every push (and pull request), a fresh Linux machine installs my project
+# and runs all the tests against its own empty Postgres. Red X = something is broken.
+name: Tests
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+
+    # A Postgres 16 container just for this run (same image as my docker-compose.yml)
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: tv
+          POSTGRES_PASSWORD: tv
+          POSTGRES_DB: tv_test
+        ports:
+          - 5432:5432
+        # wait until Postgres really accepts connections before the steps start
+        options: >-
+          --health-cmd "pg_isready -U tv"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    # My code reads these when it starts. The tests use FakeTMDB and a fake user,
+    # so fake values are enough: no real secret is needed (or wanted) here.
+    env:
+      TEST_DATABASE_URL: postgresql://tv:tv@localhost:5432/tv_test
+      TMDB_TOKEN: fake-token-for-ci
+      SUPABASE_URL: https://example.supabase.co
+
+    steps:
+      - name: Get my code
+        uses: actions/checkout@v4
+
+      - name: Set up Python (same version as .python-version)
+        uses: actions/setup-python@v5
+        with:
+          python-version-file: .python-version
+          cache: pip
+
+      - name: Install the packages
+        run: pip install -r requirements.txt
+
+      - name: Create the tables
+        run: psql -h localhost -U tv -d tv_test -f sql/schema.sql
+        env:
+          PGPASSWORD: tv
+
+      - name: Run the tests
+        run: python -m pytest -v
