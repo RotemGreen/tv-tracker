@@ -8,7 +8,7 @@ A web app that tracks new episodes of the TV shows you follow, lets you rate sho
 
 I built it as a personal project to practice software engineering end to end: a data pipeline from an external API, a relational database, a REST API, a recommender, a React frontend, login, tests and deployment.
 
-**Status:** live. Next: GitHub Actions CI, an index measured with `EXPLAIN ANALYZE`, and an offline evaluation of the recommender (see [Roadmap](#roadmap)).
+**Status:** live. Next: website improvements (see [Roadmap](#roadmap)).
 
 ## Features
 
@@ -64,8 +64,10 @@ TMDB API  ->  sync pipeline  ->  PostgreSQL  ->  FastAPI  ->  React website
 It's content-based: it learns what kind of show a user likes from their own ratings. (Collaborative filtering would need ratings from many users.)
 
 1. **Taste profile:** for each genre and each creator, a weight shows how my ratings there compare to my overall average. I use shrinkage (`sum of deviations / (n + 2)`), so a genre I've rated only once counts less than one I've rated ten times.
-2. **Candidates:** TMDB's recommendations for my 5 top-rated shows, plus TMDB's discover results for pairs of my favorite genres. Shows I already rated and duplicates are removed, leaving up to 40 candidates.
-3. **Score:** the average of the candidate's genre weights, +1 if it shares a creator I like, plus a small TMDB-rating part (`0.05 × vote_average`). This way my taste outweighs popularity.
+2. **Candidates** (up to 45), from two sources. Shows I already rated are never candidates.
+   - **Similar shows:** every show I rated above my own average (at most 15) is a *seed*. For each seed I read TMDB's list of similar shows and count how many seeds point to each show (its *mentions*). The 30 most-mentioned shows go in. On a tie, the show closer to the top of its list goes first, so every seed's best matches get in, not only my top seed's.
+   - **Genre search:** for pairs of my 3 favorite genres, the 5 most-voted TMDB shows with both genres. Shows with a genre I dislike or never rated are skipped (this is what kept out anime and kids' shows).
+3. **Score:** the average of the candidate's genre weights, +1 if it shares a creator I like, +0.5 for each seed that points to it, plus a small TMDB-rating part (`0.05 × vote_average`). This way my taste outweighs popularity, and a show several of my favorites point to beats a show that only matches my genres.
 4. **Result:** the top N shows, each with a reason.
 
 ## API
@@ -193,7 +195,8 @@ docker-compose.yml   PostgreSQL 16 container for local development and tests
 - [x] Recommender, plus unit tests
 - [x] React frontend: watchlist, upcoming episodes, show page, recommendations
 - [x] Accounts and deployment: Google sign-in, per-user data, Supabase + Vercel, daily sync
-- [ ] Quality: GitHub Actions CI, measuring an index on `episodes.air_date` with `EXPLAIN ANALYZE`, offline evaluation of the recommender against a popularity-only baseline
+- [x] Quality: GitHub Actions CI, measuring an index on `episodes.air_date` with `EXPLAIN ANALYZE`, better recommender candidates
+- [ ] Website improvements: clickable search results, clearer onboarding, sorting and filtering, an episode calendar
 
 ## Credits
 
