@@ -221,3 +221,21 @@ li { margin: 4px 0; }
   color: var(--muted);
 }
 .site-footer a { color: var(--muted); }
+
+/* ---------- "How to get recommendations" box ---------- */
+.how-it-works {
+  background: var(--card);
+  border-left: 4px solid var(--accent-pink);
+  border-radius: 10px;
+  padding: 12px 16px;
+  margin: 12px 0;
+}
+.how-it-works ol { margin: 6px 0; padding-left: 20px; }
+
+/* ---------- The rating box in my watchlist ---------- */
+.rating-cell { display: flex; gap: 6px; align-items: center; }
+.rating-cell input { width: 70px; }
+.error { color: var(--accent-dark); font-size: 13px; }
+
+/* A short gray hint under a heading, like the one on my watchlist */
+.hint { color: var(--muted); font-size: 14px; margin: -4px 0 12px; }

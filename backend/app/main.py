@@ -14,7 +14,7 @@ from fastapi import FastAPI, Depends, HTTPException, Query, Header
 from backend.db import get_conn
 from backend.app.schemas import (
     RecommendationOut, SearchResultOut, UpcomingEpisodeOut, FollowIn, FollowOut, WatchlistShowOut,
-    ShowDetailsOut, RatingIn, RatingOut,
+    ShowDetailsOut, RatingIn, RatingOut, RatingCountOut,
 )
 from backend.sync.tmdb_client import TMDBClient
 from backend.sync.run import sync_show, sync_all_followed
@@ -130,13 +130,15 @@ def get_follows(conn=Depends(get_db), user_id: str = Depends(get_current_user)):
     rows = conn.execute(
         """
         SELECT s.id, s.name, s.poster_path, s.first_air_date,
-               ARRAY_AGG(g.name ORDER BY g.name) AS genres
+               ARRAY_AGG(g.name ORDER BY g.name) AS genres,
+               r.rating::float AS my_rating
         FROM follows f
         JOIN shows s ON s.id = f.show_id
+        LEFT JOIN ratings r ON r.show_id = s.id AND r.user_id = f.user_id
         LEFT JOIN show_genres sg ON sg.show_id = s.id
         LEFT JOIN genres g ON g.id = sg.genre_id
         WHERE f.user_id = %s
-        GROUP BY s.id
+        GROUP BY s.id, r.rating
         ORDER BY s.name;
         """,
         (user_id,),
@@ -179,6 +181,7 @@ def get_follows(conn=Depends(get_db), user_id: str = Depends(get_current_user)):
             "first_air_date": row[3],
             "genres": genres,
             "next_episode": next_episode,
+            "my_rating": row[5],
         })
     return result
 
@@ -311,6 +314,14 @@ def rate_show(show_id: int, rating_in: RatingIn, conn=Depends(get_db), tmdb=Depe
     )
     conn.commit()
     return {"show_id": show_id, "rating": rating_in.rating}
+
+
+# GET /ratings/count
+@app.get("/ratings/count", response_model=RatingCountOut)
+def count_ratings(conn=Depends(get_db), user_id: str = Depends(get_current_user)):
+    # how many shows I rated (followed or not), so the website can say "rate 3 shows to get recommendations"
+    row = conn.execute("SELECT COUNT(*) FROM ratings WHERE user_id = %s;", (user_id,)).fetchone()
+    return {"count": row[0]}
 
 
 # DELETE /follows/{show_id}

@@ -38,6 +38,11 @@ class RatingOut(BaseModel):
     rating: float
 
 
+# GET /ratings/count
+class RatingCountOut(BaseModel):
+    count: int
+
+
 # GET /episodes/upcoming
 class UpcomingEpisodeOut(BaseModel):
     show_id: int
@@ -63,6 +68,7 @@ class WatchlistShowOut(BaseModel):
     genres: list[str]
     first_air_date: date | None = None
     next_episode: NextEpisodeOut | None = None  # None = nothing announced yet
+    my_rating: float | None = None  # None = I haven't rated this show
 
 
 # GET /shows/{show_id}

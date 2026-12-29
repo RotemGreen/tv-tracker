@@ -12,6 +12,8 @@ import headerImg from "./assets/header.png";
 
 // My website's main component. It owns the login session and my watchlist,
 // so every page uses the same data
+const MIN_RATINGS = 3; // same as the recommender's MIN_RATINGS in the backend
+
 function App() {
   const [session, setSession] = useState(undefined); // undefined = still checking, null = signed out, object = signed in
   const [watchlist, setWatchlist] = useState([]); // my followed shows, from GET /follows
@@ -19,6 +21,7 @@ function App() {
   const [selectedShowId, setSelectedShowId] = useState(null); // null = main page, a number = that show's page
   const [activeTab, setActiveTab] = useState("watchlist"); // which tab is open: "watchlist", "upcoming" or "recs"
   const [loadingWatchlist, setLoadingWatchlist] = useState(true); // true only until the first load finishes
+  const [ratedCount, setRatedCount] = useState(null); // how many shows I rated (null = not loaded yet)
 
   // Keep "session" up to date: the one saved in the browser, then every sign in, sign out and token refresh
   useEffect(() => {
@@ -40,11 +43,28 @@ function App() {
     }
   }
 
+  // Load how many shows I rated, for the "how to get recommendations" box
+  async function loadRatedCount() {
+    try {
+      const data = await apiGet("/ratings/count");
+      setRatedCount(data.count);
+    } catch (error) {
+      setRatedCount(null); // no count: just don't show the box
+    }
+  }
+
+  // After I rate or remove a rating: my watchlist and my count both changed
+  function handleRated() {
+    loadWatchlist();
+    loadRatedCount();
+  }
+
   // Load it when a user signs in (and again if a different user signs in)
   const userId = session?.user.id;
   useEffect(() => {
     if (userId) {
       loadWatchlist();
+      loadRatedCount();
     }
   }, [userId]);
 
@@ -67,6 +87,7 @@ function App() {
     setSelectedShowId(null);
     setActiveTab("watchlist");
     setLoadingWatchlist(true);
+    setRatedCount(null);
   }
 
   // Still checking the browser for a saved login: draw nothing for that split second
@@ -98,7 +119,7 @@ function App() {
     return (
       <div className="app">
         {header}
-        <ShowPage showId={selectedShowId} onBack={() => setSelectedShowId(null)} />
+        <ShowPage showId={selectedShowId} onBack={() => { setSelectedShowId(null); handleRated(); }} />
         <Footer />
       </div>
     );
@@ -124,14 +145,29 @@ function App() {
 
       {activeTab === "watchlist" && (
         <>
+          {ratedCount !== null && ratedCount < MIN_RATINGS && (
+            <div className="how-it-works">
+              <strong>How to get recommendations</strong>
+              <ol>
+                <li>Search for shows you've watched and click Follow.</li>
+                <li>Rate them from 1 to 10 in the "My rating" column, then click Save.</li>
+                <li>After {MIN_RATINGS} ratings, open the Recommendations tab.</li>
+              </ol>
+              <p>You've rated {ratedCount} of {MIN_RATINGS} shows.</p>
+            </div>
+          )}
           <SearchFollow followedIds={followedIds} onFollowed={loadWatchlist} />
-          <Watchlist shows={watchlist} loading={loadingWatchlist} onUnfollow={handleUnfollow} onOpenShow={setSelectedShowId} />
+          <Watchlist shows={watchlist} loading={loadingWatchlist} onUnfollow={handleUnfollow}
+                     onOpenShow={setSelectedShowId} onRated={handleRated} />
         </>
       )}
 
       {activeTab === "upcoming" && <Upcoming onOpenShow={setSelectedShowId} />}
 
-      {activeTab === "recs" && <Recommendations followedIds={followedIds} onFollowed={loadWatchlist} />}
+      {activeTab === "recs" && (
+        <Recommendations followedIds={followedIds} onFollowed={loadWatchlist}
+                         ratedCount={ratedCount} onGoToWatchlist={() => setActiveTab("watchlist")} />
+      )}
 
       <Footer />
     </div>

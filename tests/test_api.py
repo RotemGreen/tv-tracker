@@ -12,8 +12,10 @@ season 0 (specials, must be skipped) + season 1 with 2 episodes, one airing in 3
 from datetime import date, timedelta
 
 from backend.app.main import app, get_tmdb
+import jwt
+
 from backend.app.auth import get_current_user
-from backend.app import main
+from backend.app import main, auth
 
 SEVERANCE = 95396
 
@@ -258,6 +260,18 @@ def test_health_needs_no_login(client):
     assert response.status_code == 200
 
 
+def test_login_check_unavailable_returns_503(client, monkeypatch):
+    # Supabase's keys can't be downloaded: a server problem, so 503 (not 401, which would sign the user out)
+    app.dependency_overrides.pop(get_current_user)
+
+    def fail_to_download(token):
+        raise jwt.PyJWKClientConnectionError("Supabase keys could not be downloaded")
+
+    monkeypatch.setattr(auth.jwks_client, "get_signing_key_from_jwt", fail_to_download)
+    response = client.get("/follows", headers={"Authorization": "Bearer any-token"})
+    assert response.status_code == 503
+
+
 # ---------- Two users: each one sees only their own data ----------
 
 OTHER_USER_ID = "00000000-0000-0000-0000-000000000002"
@@ -316,3 +330,20 @@ def test_cron_sync_syncs_followed_shows(client, monkeypatch):
     response = client.post("/cron/sync", headers={"Authorization": "Bearer test-secret"})
     assert response.status_code == 200
     assert response.json() == {"synced": 1, "failed": []}
+
+
+# ---------- my rating in the watchlist, and the ratings count (8.4) ----------
+def test_watchlist_shows_my_rating(client):
+    follow_severance(client)
+    assert client.get("/follows").json()[0]["my_rating"] is None  # not rated yet
+    client.put(f"/ratings/{SEVERANCE}", json={"rating": 9.5})
+    assert client.get("/follows").json()[0]["my_rating"] == 9.5
+
+
+def test_ratings_count(client):
+    assert client.get("/ratings/count").json() == {"count": 0}
+    follow_severance(client)
+    client.put(f"/ratings/{SEVERANCE}", json={"rating": 8})
+    assert client.get("/ratings/count").json() == {"count": 1}
+    client.delete(f"/follows/{SEVERANCE}")  # unfollowing keeps the rating, so it still counts
+    assert client.get("/ratings/count").json() == {"count": 1}
